@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>India Atlas — Geographic Database</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="styles.css?v=8.3" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Primary Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L19 6.5V17.5L12 22L5 17.5V6.5L12 2Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </div>
+          <span class="brand-name">INDIA ATLAS</span>
+          <span class="brand-badge">V5</span>
+        </div>
+
+        <nav class="view-tabs" aria-label="Primary Views">
+          <button type="button" class="view-tab" data-view="geo">
+            <span>India Geo</span>
+          </button>
+          <button type="button" class="view-tab active" data-view="map">
+            <span>India Map</span>
+          </button>
+          <button type="button" class="view-tab" data-view="districts">
+            <span>Districts</span>
+            <span class="tab-count" id="districts-tab-count">733</span>
+          </button>
+          <button type="button" class="view-tab" data-view="constituencies">
+            <span>Constituencies</span>
+            <span class="tab-count">543</span>
+          </button>
+          <button type="button" class="view-tab" data-view="assembly">
+            <span>Assembly</span>
+            <span class="tab-count" id="assembly-tab-count">4,123</span>
+          </button>
+          <button type="button" class="view-tab" data-view="database">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+            </svg>
+            <span>Database</span>
+            <span class="tab-count" id="db-total-count">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-center" id="map-search-wrap">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Search state, district, or constituency..."
+            autocomplete="off"
+            aria-label="Search region"
+          />
+          <kbd class="search-kbd">/</kbd>
+          <button type="button" class="search-clear hidden" id="search-clear" aria-label="Clear search">&times;</button>
+          <div class="search-results hidden" id="search-results" role="listbox"></div>
+        </div>
+
+        <div class="state-filter-wrap hidden" id="state-filter-wrap">
+          <select id="state-filter" aria-label="Filter by state">
+            <option value="">All States &amp; UTs</option>
+          </select>
+        </div>
+
+        <div class="state-filter-wrap hidden" id="region-filter-wrap">
+          <select id="region-filter" aria-label="Region" title="Filter constituencies by region">
+            <option value="">Region</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn btn-ghost" id="export-png" title="Export current map view as PNG">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Export</span>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="theme-toggle" title="Toggle Light / Dark theme" aria-label="Toggle theme">
+          <svg class="icon-sun hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-details"
+          id="toggle-details-btn"
+          aria-expanded="false"
+          aria-controls="details-dropdown"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+            <line x1="13" y1="8" x2="18" y2="8" />
+            <line x1="13" y1="12" x2="18" y2="12" />
+            <line x1="13" y1="16" x2="16" y2="16" />
+          </svg>
+          <span>Details</span>
+          <span class="details-caret" aria-hidden="true">&#9662;</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Slim Map Display Strip (Visible in Map, Districts & Constituencies Views) -->
+    <div class="map-controls-bar" id="map-controls-bar">
+      <div class="controls-left">
+        <div class="explorer-controls hidden" id="explorer-controls">
+          <select id="period-select" class="tb-select tb-select-period" aria-label="Select year or period" title="Year / Period"></select>
+          <span class="tb-period-static hidden" id="period-static-label" aria-label="Reporting period" title="Reporting period"></span>
+
+          <select id="category-select" class="tb-select" aria-label="Filter by category" title="Category"></select>
+
+          <div class="indicator-picker-wrap" id="indicator-picker-wrap">
+            <button type="button" class="tb-picker-btn" id="indicator-picker-btn" aria-expanded="false" aria-haspopup="listbox" title="Select indicator">
+              <span id="indicator-picker-label">Select indicator</span>
+              <span class="picker-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="indicator-menu hidden" id="indicator-menu" role="listbox" aria-label="Indicators">
+              <div class="indicator-menu-search">
+                <input type="search" id="indicator-search-input" placeholder="Search indicators..." autocomplete="off" />
+              </div>
+              <div class="indicator-options-list" id="indicator-options-list"></div>
+            </div>
+          </div>
+
+          <div class="compare-periods-wrap hidden" id="compare-periods-wrap">
+            <span class="compare-lbl">From</span>
+            <select id="compare-from-select" class="tb-select tb-select-sm" aria-label="From period"></select>
+            <span class="compare-arrow" aria-hidden="true">&rarr;</span>
+            <span class="compare-lbl">To</span>
+            <select id="compare-to-select" class="tb-select tb-select-sm" aria-label="To period"></select>
+          </div>
+
+          <div class="segmented breakdown-tabs hidden" id="state-breakdown-tabs" role="tablist" aria-label="Area breakdown">
+            <button type="button" class="seg-btn active" role="tab" data-breakdown="total" aria-selected="true">Total</button>
+            <button type="button" class="seg-btn" role="tab" data-breakdown="urban" aria-selected="false">Urban</button>
+            <button type="button" class="seg-btn" role="tab" data-breakdown="rural" aria-selected="false">Rural</button>
+          </div>
+        </div>
+
+        <div class="layer-controls hidden" id="layer-controls" role="group" aria-label="Physical geography layers">
+          <button type="button" class="layer-chip layer-chip-all active" id="layer-all-btn" title="Toggle all physical layers">All</button>
+          <button type="button" class="layer-chip active" data-layer-key="mountains" title="Mountain Ranges &amp; Shaded Relief">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1.5 12.5L5.8 5.2l2.7 4 2-2.6 4 5.9" />
+              <path d="M4.5 7.4L5.8 8l1.2-.8" />
+            </svg>
+            <span>Mountain Ranges</span>
+          </button>
+          <button type="button" class="layer-chip active" data-layer-key="peaks" title="Major Peaks Across Mountain Ranges">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="8,2.5 13.5,12.5 2.5,12.5" />
+              <path d="M6.1 6.2L8 7.3l1.9-1.1" />
+            </svg>
+            <span>Peaks</span>
+          </button>
+          <button type="button" class="layer-chip active" data-layer-key="rivers" title="Major Rivers &amp; Tributaries">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M3 2.5c3.5 1.8.8 4.6 4.2 6.2 3.2 1.5 1.2 4 4.8 5" />
+            </svg>
+            <span>Major Rivers</span>
+          </button>
+          <button type="button" class="layer-chip active" data-layer-key="deserts" title="Thar, Rann of Kutch &amp; Cold Deserts">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M1.8 11.5Q5 7.2 8.2 10.2T14.2 9.5" />
+              <path d="M2.5 13.2H13.5" stroke-opacity="0.65" />
+            </svg>
+            <span>Deserts</span>
+          </button>
+          <button type="button" class="layer-chip active" data-layer-key="national_parks" title="25 Major National Parks">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2.2L4.2 7.5h2.2L3.5 11.4h9L9.6 7.5h2.2L8 2.2z" />
+              <line x1="8" y1="11.4" x2="8" y2="14" />
+            </svg>
+            <span>National Parks</span>
+          </button>
+          <button type="button" class="layer-chip active" data-layer-key="highways" title="Golden Quadrilateral, Sagarmala &amp; Strategic Highways">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M4.5 13.2L6.6 2.8" />
+              <path d="M11.5 13.2L9.4 2.8" />
+              <path d="M8 4v2m0 2.5v2" stroke-width="1.2" />
+            </svg>
+            <span>Highways</span>
+          </button>
+          <button type="button" class="layer-chip active" data-layer-key="capitals" title="National, State &amp; UT Capitals">
+            <svg class="layer-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <circle cx="8" cy="8" r="5" />
+              <circle cx="8" cy="8" r="2" fill="currentColor" stroke="none" />
+            </svg>
+            <span>Capitals</span>
+          </button>
+        </div>
+
+        <div class="boundary-status-pill" id="boundary-status-pill">
+          <span class="status-dot"></span>
+          <span id="boundary-status-text">India States &amp; UTs · Click any state to inspect districts</span>
+        </div>
+      </div>
+
+      <div class="controls-center">
+        <div class="view-select-wrap hidden" id="view-select-wrap">
+          <select id="view-mode-select" class="tb-select" aria-label="Data view mode" title="Analytical view">
+            <option value="value">Value</option>
+            <option value="abs_change">Absolute Change</option>
+            <option value="pct_change">Percentage Change</option>
+            <option value="rank">Rank</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="controls-right">
+        <div class="segmented" id="viz-mode-group" role="group" aria-label="Map display mode">
+          <button type="button" class="seg-btn active" data-viz="choropleth">Fill</button>
+          <button type="button" class="seg-btn" data-viz="bubbles">Bubbles</button>
+        </div>
+
+        <div class="map-settings-wrap" id="map-settings-wrap">
+          <button type="button" class="btn btn-sm btn-ghost btn-settings" id="map-settings-btn" aria-expanded="false" aria-controls="map-settings-popover" title="Map Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+              <line x1="4" y1="21" x2="4" y2="14" />
+              <line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" />
+              <line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="1" y1="14" x2="7" y2="14" />
+              <line x1="9" y1="8" x2="15" y2="8" />
+              <line x1="17" y1="16" x2="23" y2="16" />
+            </svg>
+            <span>Settings</span>
+          </button>
+
+          <div class="map-settings-popover hidden" id="map-settings-popover" role="dialog" aria-label="Map Settings">
+            <div class="settings-section-lbl">Labels &amp; Layer</div>
+            <label class="settings-check-row">
+              <input type="checkbox" id="toggle-names" checked />
+              <span>Region names</span>
+            </label>
+            <label class="settings-check-row" id="toggle-codes-wrap">
+              <input type="checkbox" id="toggle-codes" />
+              <span>State codes</span>
+            </label>
+            <label class="settings-check-row hidden" id="toggle-numbers-wrap">
+              <input type="checkbox" id="toggle-numbers" checked />
+              <span>Map values</span>
+            </label>
+            <label class="settings-check-row">
+              <input type="checkbox" id="toggle-grid" />
+              <span>Geographical grid</span>
+            </label>
+
+            <div class="settings-divider"></div>
+            <div class="settings-section-lbl">Historical Colour Scale</div>
+            <div class="segmented segmented-full" id="scale-mode-group" role="group" aria-label="Colour scale mode">
+              <button type="button" class="seg-btn active" data-scale="all_periods">All periods</button>
+              <button type="button" class="seg-btn" data-scale="current_period">Current period</button>
+            </div>
+
+            <div class="settings-divider"></div>
+            <div class="settings-actions">
+              <button type="button" class="btn btn-sm btn-ghost" id="open-color-drawer">Colour palette...</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="reset-appearance-btn">Reset appearance</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-ghost" id="reset-view">Reset View</button>
+      </div>
+    </div>
+
+    <!-- Full-Screen Map Workspace -->
+    <main class="workspace" id="map-workspace">
+      <div class="map-stage" id="map-stage">
+        <div id="map"></div>
+        <div class="grid-overlay hidden" id="grid-overlay" aria-hidden="true"></div>
+        <div class="grid-coord-pill hidden" id="grid-coord-pill" aria-hidden="true"></div>
+
+        <!-- Drill-Down Breadcrumb (Visible when drilled into a State's districts) -->
+        <div class="map-drill-bar hidden" id="map-drill-bar">
+          <button type="button" class="btn-back-india" id="back-to-india">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+            <span>All India</span>
+          </button>
+          <span class="drill-divider">/</span>
+          <span class="drill-state-name" id="drill-state-name">Rajasthan</span>
+          <span class="drill-state-meta" id="drill-state-meta">33 districts</span>
+        </div>
+
+        <!-- Compact Bottom-Left Legend (Only when a dataset is coloring the map) -->
+        <div class="map-legend hidden" id="map-legend">
+          <div class="legend-header">
+            <div class="legend-title-wrap">
+              <span class="legend-title" id="legend-title">Indicator</span>
+              <span class="legend-status-tag hidden" id="legend-status-tag"></span>
+            </div>
+            <button type="button" class="legend-settings-btn" id="legend-customize-btn" title="Customize colours" aria-label="Customize colours">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+          </div>
+          <div id="legend-body"></div>
+        </div>
+
+        <!-- Floating Bottom-Center Historical Timeline -->
+        <div class="timeline-floating hidden" id="timeline-bar" role="region" aria-label="Historical Timeline">
+          <div class="timeline-transport">
+            <button type="button" class="tl-icon-btn" id="timeline-prev" title="Previous period" aria-label="Previous period">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button type="button" class="btn-play" id="timeline-play" title="Play timeline" aria-label="Play timeline">
+              <svg id="timeline-play-icon" viewBox="0 0 24 24" fill="currentColor" width="12" height="12">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              <svg id="timeline-pause-icon" class="hidden" viewBox="0 0 24 24" fill="currentColor" width="12" height="12">
+                <rect x="6" y="4" width="4" height="16" />
+                <rect x="14" y="4" width="4" height="16" />
+              </svg>
+            </button>
+            <button type="button" class="tl-icon-btn" id="timeline-next" title="Next period" aria-label="Next period">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M16 6h2v12h-2zm-10 12l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+
+          <div class="timeline-track-wrap">
+            <input type="range" id="timeline-slider" min="0" max="0" step="1" value="0" aria-label="Timeline period slider" />
+            <div class="timeline-ticks" id="timeline-ticks"></div>
+          </div>
+
+          <span class="timeline-year" id="timeline-year">2024</span>
+
+          <div class="segmented segmented-xs" id="timeline-speed-group" role="group" aria-label="Playback speed">
+            <button type="button" class="seg-btn" data-speed="0.5">0.5&times;</button>
+            <button type="button" class="seg-btn active" data-speed="1">1&times;</button>
+            <button type="button" class="seg-btn" data-speed="2">2&times;</button>
+          </div>
+        </div>
+
+        <!-- Phase 3 Floating Hover Card (Cursor-anchored, edge-clamped) -->
+        <div class="map-hover-card hidden" id="map-hover-card" role="tooltip" aria-hidden="true"></div>
+
+        <!-- Top-Right Floating Profile / Overview Panel -->
+        <aside class="details-dropdown hidden" id="details-dropdown" aria-label="Geographical Profile">
+          <div class="details-header">
+            <div class="details-header-text">
+              <div class="details-eyebrow-row">
+                <span class="details-eyebrow" id="details-eyebrow">INDIA OVERVIEW</span>
+                <span class="details-pin-badge hidden" id="details-pin-badge" title="Pinned profile (click again or press Esc to clear)">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11" aria-hidden="true">
+                    <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                  </svg>
+                  <span>Pinned</span>
+                </span>
+              </div>
+              <div class="details-title-row">
+                <h2 class="details-title" id="details-title">India</h2>
+                <span class="details-code-badge hidden" id="details-code-badge"></span>
+              </div>
+              <p class="details-subtitle" id="details-subtitle"></p>
+            </div>
+            <div class="details-header-actions">
+              <button type="button" class="btn btn-sm btn-ghost hidden" id="details-back-india-btn">&larr; All India</button>
+              <button type="button" class="btn-icon-sm" id="close-details-btn" aria-label="Close Overview">&times;</button>
+            </div>
+          </div>
+
+          <div class="details-tabs" role="tablist">
+            <button type="button" class="details-tab active" data-details-tab="records" role="tab" aria-selected="true">Overview</button>
+            <button type="button" class="details-tab" data-details-tab="analysis" role="tab" aria-selected="false">Analysis</button>
+            <button type="button" class="details-tab hidden is-tab-disabled" data-details-tab="history" role="tab" aria-selected="false" aria-disabled="true" disabled title="Election history view will be added in a future update">History</button>
+            <button type="button" class="details-tab" data-details-tab="rankings" role="tab" aria-selected="false">
+              Rankings <span class="tab-mini-count" id="details-rankings-count">0</span>
+            </button>
+          </div>
+
+          <div class="details-body" id="details-body">
+            <!-- Overview / Profile View -->
+            <div id="details-tab-records">
+              <div id="details-records-list"></div>
+              <div class="details-explore-footer hidden" id="details-explore-footer">
+                <button type="button" class="btn btn-primary btn-explore-districts" id="details-drill-state-btn">
+                  Explore Districts &rarr;
+                </button>
+              </div>
+            </div>
+
+            <!-- Phase 4 Analysis View -->
+            <div class="hidden" id="details-tab-analysis">
+              <div id="analysis-content"></div>
+            </div>
+
+            <!-- Future Election History Tab -->
+            <div class="hidden" id="details-tab-history"></div>
+
+            <!-- Redesigned Rankings View -->
+            <div class="hidden" id="details-tab-rankings">
+              <div class="rankings-header-block" id="rankings-header-block">
+                <div class="rankings-hdr-top">
+                  <span class="rankings-metric-name" id="rankings-metric-name">No indicator selected</span>
+                  <span class="rankings-elig-meta" id="rankings-elig-meta"></span>
+                </div>
+                <div class="rankings-controls-row">
+                  <input type="search" id="rankings-search" class="rk-search-input" placeholder="Filter locations..." aria-label="Filter locations in rankings" />
+                  <select id="rankings-sort" class="rk-select" aria-label="Sort rankings">
+                    <option value="desc">Rank order</option>
+                    <option value="asc">Reverse</option>
+                    <option value="alpha">A &ndash; Z</option>
+                  </select>
+                </div>
+                <div class="segmented segmented-full rk-geo-filter hidden" id="rankings-geo-filter" role="group" aria-label="Filter States or Union Territories">
+                  <button type="button" class="seg-btn active" data-rk-geo="all">All</button>
+                  <button type="button" class="seg-btn" data-rk-geo="states">States</button>
+                  <button type="button" class="seg-btn" data-rk-geo="uts">UTs</button>
+                </div>
+              </div>
+              <div class="rankings-list" id="rankings-list"></div>
+            </div>
+          </div>
+          <div class="panel-chart-tooltip hidden" id="panel-chart-tooltip" role="tooltip" aria-hidden="true"></div>
+        </aside>
+
+        <!-- Boundary Attribution Chip -->
+        <button type="button" class="credits-chip" id="open-credits">
+          Official India Boundaries &amp; Regional Neighbors
+        </button>
+
+        <!-- Loading Overlay -->
+        <div class="map-loading hidden" id="map-loading">
+          <div class="spinner"></div>
+          <span id="map-loading-text">Loading boundaries...</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Dedicated Database Workspace Tab -->
+    <section class="database-view hidden" id="database-view" aria-label="Database Manager">
+      <div class="db-container">
+        <div class="db-header">
+          <div>
+            <p class="db-eyebrow">SQLITE DATABASE</p>
+            <h1 class="db-title">Database</h1>
+          </div>
+          <div class="db-header-actions">
+            <button type="button" class="btn btn-primary" id="open-upload-wizard">Upload Data</button>
+            <button type="button" class="btn btn-ghost" id="open-categories-modal">Categories</button>
+            <button type="button" class="btn btn-ghost" id="open-aliases-modal">Spelling Aliases</button>
+            <button type="button" class="btn btn-ghost" id="open-migration-modal">Migrate Legacy Data</button>
+            <button type="button" class="btn btn-ghost" id="db-backup-btn">Backup</button>
+            <button type="button" class="btn btn-ghost" id="open-restore-modal">Restore</button>
+            <button type="button" class="btn btn-danger-outline" id="db-delete-all-btn">Delete All</button>
+          </div>
+        </div>
+
+        <!-- Browser LocalStorage Migration Prompt (Auto-shown only if unmigrated data is detected) -->
+        <div class="db-migration-banner hidden" id="db-migration-banner">
+          <div>
+            <strong>Existing browser data detected in localStorage</strong>
+            <span id="db-migration-banner-sub">Migrate your saved datasets safely into SQLite.</span>
+          </div>
+          <div class="db-banner-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="banner-migrate-btn">Review &amp; Migrate</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="banner-dismiss-btn">Later</button>
+          </div>
+        </div>
+
+        <!-- Compact Summary Bar -->
+        <div class="db-summary-bar">
+          <div class="db-summary-item">
+            <span class="db-summary-val" id="db-sum-files">0</span>
+            <span class="db-summary-lbl">Files</span>
+          </div>
+          <div class="db-summary-item">
+            <span class="db-summary-val" id="db-sum-indicators">0</span>
+            <span class="db-summary-lbl">Indicators</span>
+          </div>
+          <div class="db-summary-item">
+            <span class="db-summary-val" id="db-sum-categories">0</span>
+            <span class="db-summary-lbl">Categories</span>
+          </div>
+          <div class="db-summary-item">
+            <span class="db-summary-val" id="db-sum-observations">0</span>
+            <span class="db-summary-lbl">Observations</span>
+          </div>
+          <div class="db-summary-item">
+            <span class="db-summary-val" id="db-sum-last-import">Never</span>
+            <span class="db-summary-lbl">Last Import</span>
+          </div>
+        </div>
+
+        <!-- Search & Filters -->
+        <div class="db-toolbar">
+          <div class="segmented" id="db-mode-toggle" role="group" aria-label="Database view mode">
+            <button type="button" class="seg-btn active" data-db-mode="files">Uploaded Files</button>
+            <button type="button" class="seg-btn" data-db-mode="indicators">Indicators</button>
+          </div>
+          <input type="search" id="db-search" placeholder="Search uploaded file..." aria-label="Search database" />
+          <select id="db-filter-category" class="hidden" aria-label="Filter by category">
+            <option value="">All Categories</option>
+          </select>
+          <select id="db-filter-geo" aria-label="Filter by geography">
+            <option value="">All Geographies</option>
+            <option value="states">States &amp; UTs</option>
+            <option value="districts">Districts</option>
+            <option value="constituencies">Constituencies</option>
+            <option value="assembly">Assembly</option>
+          </select>
+          <select id="db-filter-type" class="hidden" aria-label="Filter by data type">
+            <option value="">All Data Types</option>
+            <option value="numeric">Numerical</option>
+            <option value="categorical">Categorical</option>
+            <option value="descriptive">Descriptive / Static</option>
+            <option value="historical">Historical Records</option>
+          </select>
+          <select id="db-sort" aria-label="Sort items">
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="name_asc">File Name (A &ndash; Z)</option>
+            <option value="rows_desc">Most Rows</option>
+          </select>
+        </div>
+
+        <!-- Main Database Table (Uploaded Files by default, or Indicators) -->
+        <div class="db-card db-table-card">
+          <div class="db-bulk-bar hidden" id="db-bulk-bar">
+            <div class="db-bulk-info">
+              <strong id="db-bulk-count">0 selected</strong>
+              <button type="button" class="db-bulk-link hidden" id="db-select-all-matching-btn"></button>
+              <button type="button" class="db-bulk-link" id="db-clear-selection-btn">Clear selection</button>
+            </div>
+            <div class="db-bulk-actions">
+              <button type="button" class="btn btn-sm btn-ghost" id="db-bulk-period-btn">Set Year / Period</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" id="db-bulk-delete-btn">Delete Selected</button>
+            </div>
+          </div>
+          <div class="db-table-wrap db-main-table-wrap">
+            <table class="db-table" id="db-main-table">
+              <thead id="db-main-thead">
+                <tr>
+                  <th class="db-cb-col">
+                    <input type="checkbox" id="db-select-page-cb" aria-label="Select all on page" />
+                  </th>
+                  <th>File Name</th>
+                  <th>Geography</th>
+                  <th>Periods</th>
+                  <th>Indicators</th>
+                  <th>Live Rows</th>
+                  <th>Uploaded</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="db-indicators-tbody"></tbody>
+            </table>
+          </div>
+          <div class="db-pagination hidden" id="db-pagination">
+            <span class="db-page-info" id="db-page-info"></span>
+            <div class="db-page-btns">
+              <button type="button" class="btn btn-sm btn-ghost" id="db-prev-page">Previous</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="db-next-page">Next</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 3-Step Upload Wizard Modal -->
+  <div class="modal-backdrop hidden" id="upload-modal" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="upload-modal-title">Upload Data to SQLite</h2>
+          <div class="wizard-steps" id="upload-wizard-steps">
+            <span class="wiz-step active" data-step="1">1. Upload</span>
+            <span class="wiz-step" data-step="2">2. Review</span>
+            <span class="wiz-step" data-step="3">3. Confirm &amp; Save</span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon-sm" data-close-modal="upload-modal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body wizard-body">
+        <!-- Step 1: Upload -->
+        <div id="upload-step-1">
+          <div class="dropzone" id="csv-dropzone">
+            <input type="file" id="csv-file" accept=".csv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="30" height="30">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <div class="dropzone-title" id="csv-file-name">Drop CSV or Excel (.xlsx) files here, or click to browse</div>
+            <div class="dropzone-sub">Supports single or multiple files, multi-sheet Excel workbooks, Formats A&ndash;G</div>
+          </div>
+
+          <div class="wiz-queue-box hidden" id="wiz-queue-box">
+            <div class="wiz-section-title">Selected Files &amp; Worksheets</div>
+            <div id="wiz-file-list"></div>
+          </div>
+
+          <div class="wiz-templates-row">
+            <span>Download templates:</span>
+            <a href="templates/states.csv" download>States CSV</a>
+            <a href="templates/states_urban_rural.csv" download>States Urban/Rural/Total CSV</a>
+            <a href="templates/districts.csv" download>Districts CSV</a>
+            <a href="templates/constituencies.csv" download>Constituencies CSV</a>
+            <a href="templates/constituencies_election.csv" download>Election CSV (2024/2019)</a>
+            <a href="templates/assembly.csv" download>Assembly CSV</a>
+            <a href="templates/assembly_election.csv" download>Assembly Election CSV</a>
+          </div>
+        </div>
+
+        <!-- Step 2: Review -->
+        <div class="hidden" id="upload-step-2">
+          <div class="wiz-detected-bar">
+            <span class="db-geo-badge" id="wiz-detected-format">Format detected</span>
+            <span class="wiz-queue-progress" id="wiz-queue-progress"></span>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label for="wiz-geo-type">Geography Level</label>
+              <select id="wiz-geo-type">
+                <option value="states">States &amp; UTs</option>
+                <option value="districts">Districts</option>
+                <option value="constituencies">Lok Sabha Constituencies</option>
+                <option value="assembly">State Assembly (Vidhan Sabha)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="wiz-category">Category</label>
+              <select id="wiz-category"></select>
+            </div>
+            <div class="form-row">
+              <label for="wiz-common-period">Common Year / Period (if single-period)</label>
+              <input type="text" id="wiz-common-period" placeholder="Leave blank for Static" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-row" id="wiz-single-ind-row">
+              <div class="form-grid-2">
+                <div>
+                  <label for="wiz-indicator-name">Indicator Name (Format A / G)</label>
+                  <input type="text" id="wiz-indicator-name" placeholder="Auto-suggested from filename" />
+                </div>
+                <div>
+                  <label for="wiz-short-name">Short Name (for hover, optional)</label>
+                  <input type="text" id="wiz-short-name" placeholder="e.g. Population" />
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="wiz-source">Source (optional)</label>
+              <input type="text" id="wiz-source" placeholder="e.g. Census 2011, NFHS-5, RBI" />
+            </div>
+          </div>
+
+          <div class="wiz-section-title">Preview (First Rows)</div>
+          <div class="db-table-wrap wiz-preview-table-wrap">
+            <table class="db-table" id="wiz-raw-preview-table"></table>
+          </div>
+
+          <div class="wiz-seat-roles-box hidden" id="wiz-seat-roles-box">
+            <div class="wiz-seat-roles-hdr">
+              <div>
+                <div class="wiz-section-title" style="margin:0;">Multi-Row Seat Candidates (<span id="wiz-seat-cand-count">0</span> rows)</div>
+                <span class="form-hint">Multiple rows per constituency detected. Confirm column roles below so all candidates save cleanly under their Year.</span>
+              </div>
+              <label class="toggle-chip" style="white-space:nowrap;">
+                <input type="checkbox" id="wiz-derive-seat-summary" checked />
+                <span>Update Map Summary Indicators (Winner, Margin, Margin %)</span>
+              </label>
+            </div>
+            <div id="wiz-seat-roles-list" class="wiz-seat-roles-list"></div>
+          </div>
+
+          <details class="wiz-advanced" id="wiz-advanced-cols">
+            <summary>Column Matching, Attach to Existing, Types &amp; Units (<span id="wiz-col-count">0</span>)</summary>
+            <div id="wiz-columns-list" class="wiz-columns-list"></div>
+          </details>
+
+          <div class="wiz-state-audit hidden" id="wiz-state-audit-step2"></div>
+
+          <div class="wiz-unmatched-box hidden" id="wiz-unmatched-box">
+            <div class="wiz-section-title">Unmatched or Ambiguous Locations (<span id="wiz-unmatched-count">0</span>)</div>
+            <div id="wiz-unmatched-list" class="wiz-unmatched-list"></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Confirm & Save -->
+        <div class="hidden" id="upload-step-3">
+          <div class="wiz-validation-grid" id="wiz-validation-summary"></div>
+          <div id="wiz-warnings-box" class="import-status is-error hidden" style="margin-top:10px;"></div>
+          <div class="wiz-state-audit hidden" id="wiz-state-audit-step3" style="margin-top:10px;"></div>
+
+          <div class="wiz-conflicts-box hidden" id="wiz-conflicts-box">
+            <div class="wiz-section-title">Conflicting Values Found (<span id="wiz-conflicts-count">0</span>)</div>
+            <div class="wiz-conflict-modes">
+              <label><input type="radio" name="conflict-mode" value="keep" checked /> Keep existing values (default)</label>
+              <label><input type="radio" name="conflict-mode" value="update" /> Update with incoming values</label>
+              <label><input type="radio" name="conflict-mode" value="review" /> Review individually</label>
+            </div>
+            <div class="db-table-wrap hidden" id="wiz-conflict-table-wrap" style="max-height:200px;margin-top:8px;">
+              <table class="db-table">
+                <thead>
+                  <tr><th>Location</th><th>Indicator</th><th>Period</th><th>Existing</th><th>Incoming</th><th>Choice</th></tr>
+                </thead>
+                <tbody id="wiz-conflict-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="import-status hidden" id="import-status" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="wiz-back-btn">Back</button>
+        <button type="button" class="btn btn-primary" id="wiz-next-btn" disabled>Review File</button>
+        <button type="button" class="btn btn-primary hidden" id="wiz-save-btn">Save to Database</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Indicator Spreadsheet Viewer / Editor Modal -->
+  <div class="modal-backdrop hidden" id="data-viewer-modal" role="dialog" aria-modal="true" aria-labelledby="dv-title">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="dv-title">Indicator Data</h2>
+          <p class="db-preview-sub" id="dv-sub"></p>
+        </div>
+        <button type="button" class="btn-icon-sm" data-close-modal="data-viewer-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="dv-toolbar">
+          <input type="search" id="dv-search" placeholder="Search location or state..." />
+          <div class="dv-toolbar-actions">
+            <button type="button" class="btn btn-sm btn-ghost hidden" id="dv-rename-file-period-btn">Rename Period</button>
+            <button type="button" class="btn btn-sm btn-danger-outline hidden" id="dv-delete-file-btn">Delete File</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="dv-add-period-btn">+ Add / Update Period</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="dv-delete-period-btn">Delete Period</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="dv-add-hist-btn">+ Add Record</button>
+            <button type="button" class="btn btn-sm btn-primary" id="dv-export-csv-btn">Export CSV</button>
+          </div>
+        </div>
+        <div class="db-table-wrap dv-table-wrap">
+          <table class="db-table" id="dv-table"></table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="dv-hint">Click any cell value to edit directly in SQLite.</span>
+        <button type="button" class="btn btn-primary" data-close-modal="data-viewer-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Indicator Metadata Modal -->
+  <div class="modal-backdrop hidden" id="metric-modal" role="dialog" aria-modal="true" aria-labelledby="metric-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="metric-modal-title">Edit Indicator Metadata</h2>
+        <button type="button" class="btn-icon-sm" data-close-modal="metric-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="metric-name">Indicator Name</label>
+            <input type="text" id="metric-name" />
+          </div>
+          <div class="form-row">
+            <label for="metric-short-name">Short Name (for hover &amp; legend)</label>
+            <input type="text" id="metric-short-name" placeholder="e.g. Child Vaccination (%)" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="metric-kind">What is this? (Type &amp; Format)</label>
+            <select id="metric-kind">
+              <option value="numeric:auto">Number (Auto)</option>
+              <option value="numeric:integer">Number &middot; Integer (1,234)</option>
+              <option value="numeric:decimal">Number &middot; Decimal (12.34)</option>
+              <option value="numeric:percent">Percentage (%)</option>
+              <option value="numeric:currency">Currency (&#8377;)</option>
+              <option value="numeric:compact">Large Number (K / L / Cr)</option>
+              <option value="categorical:auto">Category / Label (Map colors)</option>
+              <option value="descriptive:auto">Text / Info (Stored only)</option>
+              <option value="historical:auto">Historical Record (Start/End dates)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="metric-unit">Unit</label>
+            <input type="text" id="metric-unit" placeholder="e.g. %, Cr, &#8377;, km&#178;" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="metric-category">Category</label>
+            <select id="metric-category"></select>
+          </div>
+          <div class="form-row">
+            <label for="metric-subcategory">Subcategory (optional)</label>
+            <input type="text" id="metric-subcategory" placeholder="e.g. Census, Vital Stats" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="metric-source">Default Source</label>
+            <input type="text" id="metric-source" placeholder="e.g. Census 2011, NFHS-5" />
+          </div>
+          <div class="form-row">
+            <label for="metric-ranking">Ranking Preference</label>
+            <select id="metric-ranking">
+              <option value="higher_better">Higher is #1</option>
+              <option value="lower_better">Lower is #1</option>
+              <option value="none">No ranking</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="metric-description">Description (optional)</label>
+          <input type="text" id="metric-description" placeholder="Short definition or notes" />
+        </div>
+        <div class="form-row">
+          <label for="metric-weight">Weighted Average Base (optional numeric indicator)</label>
+          <select id="metric-weight">
+            <option value="">Simple equal-weight average</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="metric-modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="save-metric-meta">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Manager Modal -->
+  <div class="modal-backdrop hidden" id="categories-modal" role="dialog" aria-modal="true" aria-labelledby="cat-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="cat-modal-title">Manage Categories</h2>
+        <button type="button" class="btn-icon-sm" data-close-modal="categories-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="cat-add-row">
+          <input type="text" id="new-category-name" placeholder="New category name..." />
+          <button type="button" class="btn btn-primary" id="add-category-btn">Add</button>
+        </div>
+        <div id="categories-list" class="cat-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="categories-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spelling Aliases Manager Modal -->
+  <div class="modal-backdrop hidden" id="aliases-modal" role="dialog" aria-modal="true" aria-labelledby="aliases-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="aliases-modal-title">Location Spelling Aliases</h2>
+          <p class="modal-sub">Map alternative CSV/Excel spellings to official India Atlas locations (districts &amp; constituencies stay state-tagged).</p>
+        </div>
+        <button type="button" class="btn-icon-sm" data-close-modal="aliases-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="alias-add-panel">
+          <div class="alias-add-grid">
+            <select id="alias-add-geo" aria-label="Geography level">
+              <option value="districts">Districts</option>
+              <option value="states">States &amp; UTs</option>
+              <option value="constituencies">Constituencies</option>
+              <option value="assembly">Assembly</option>
+            </select>
+            <input type="text" id="alias-add-text" placeholder="CSV spelling (e.g. Raigard or Kurnoolu)" />
+            <div class="alias-target-wrap">
+              <input type="text" id="alias-target-search" placeholder="Search official name or state..." autocomplete="off" />
+              <input type="hidden" id="alias-target-id" value="" />
+              <div class="alias-target-dropdown hidden" id="alias-target-dropdown"></div>
+            </div>
+            <button type="button" class="btn btn-primary" id="add-alias-btn">Add Alias</button>
+          </div>
+          <div id="alias-add-error" class="form-hint hidden" style="color:var(--danger,#ef4444);margin-top:6px;"></div>
+        </div>
+
+        <div class="alias-filter-bar">
+          <input type="search" id="alias-search-input" placeholder="Filter aliases, official names, or states..." />
+          <select id="alias-geo-filter" aria-label="Filter by geography">
+            <option value="">All Geographies</option>
+            <option value="districts">Districts</option>
+            <option value="states">States &amp; UTs</option>
+            <option value="constituencies">Constituencies</option>
+            <option value="assembly">Assembly</option>
+          </select>
+          <label class="toggle-chip" style="white-space:nowrap;">
+            <input type="checkbox" id="alias-custom-only" />
+            <span>Custom only (<span id="alias-custom-count">0</span>)</span>
+          </label>
+        </div>
+
+        <div id="aliases-summary-line" class="form-hint" style="margin:0;"></div>
+        <div id="aliases-list" class="cat-list alias-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="aliases-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restore Database Modal -->
+  <div class="modal-backdrop hidden" id="restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="restore-modal-title">Restore SQLite Backup</h2>
+        <button type="button" class="btn-icon-sm" data-close-modal="restore-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="form-hint" style="margin:0;">Select a previously exported <code>.db</code> backup. A safety backup of your current database is automatically saved before replacement.</p>
+        <input type="file" id="restore-file-input" accept=".db,.sqlite,.sqlite3" />
+        <div id="restore-validation-box" class="import-status hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="restore-modal">Cancel</button>
+        <button type="button" class="btn btn-danger-outline hidden" id="confirm-restore-btn">Confirm Replace Database</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LocalStorage Migration Modal -->
+  <div class="modal-backdrop hidden" id="migration-modal" role="dialog" aria-modal="true" aria-labelledby="mig-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="mig-modal-title">Migrate Browser Storage to SQLite</h2>
+        <button type="button" class="btn-icon-sm" data-close-modal="migration-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="mig-detected-summary" class="detail-empty-box" style="text-align:left;"></div>
+
+        <div class="mig-options-box hidden" id="mig-options-box">
+          <label class="toggle-chip" style="width:max-content;">
+            <input type="checkbox" id="mig-merge-years" checked />
+            <span>Combine year-only datasets (e.g. 1951, 1961, 2024) into one historical indicator</span>
+          </label>
+          <div class="form-grid-2" style="margin-top:8px;">
+            <div class="form-row">
+              <label for="mig-pop-name">Combined Indicator Name</label>
+              <input type="text" id="mig-pop-name" value="Population" />
+            </div>
+            <div class="form-row">
+              <label for="mig-pop-cat">Category</label>
+              <select id="mig-pop-cat"></select>
+            </div>
+          </div>
+          <div class="mig-actions-bar">
+            <button type="button" class="btn btn-ghost" id="mig-download-backup-btn">Download JSON Backup First</button>
+            <button type="button" class="btn btn-primary" id="mig-run-btn">Import Browser Data to SQLite</button>
+          </div>
+        </div>
+
+        <details class="wiz-advanced" style="margin-top:10px;">
+          <summary>Import from another port (e.g. port 8765) via JSON file or paste</summary>
+          <p class="form-hint" style="margin:8px 0;">
+            If your older datasets are on <code>http://127.0.0.1:8765</code>, open that URL in your browser, press <kbd>F12</kbd> &rarr; Console, run:
+            <code>copy(localStorage.getItem('india-atlas-user-datasets-v1'))</code>, then paste below or upload a <code>.json</code> export.
+          </p>
+          <div class="form-row">
+            <input type="file" id="mig-json-file" accept=".json" />
+          </div>
+          <div class="form-row" style="margin-top:6px;">
+            <textarea id="mig-json-paste" rows="3" placeholder="Paste localStorage JSON array here..."></textarea>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="mig-load-json-btn" style="margin-top:6px;">Load Pasted / File JSON</button>
+        </details>
+
+        <div id="mig-result-status" class="import-status hidden" style="margin-top:10px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="migration-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customize Colors Drawer -->
+  <div class="drawer-backdrop hidden" id="color-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="color-drawer-title">
+    <div class="drawer">
+      <div class="drawer-header">
+        <div>
+          <h2 id="color-drawer-title">Customize Colors</h2>
+          <p class="drawer-sub" id="color-drawer-sub">Adjust color scheme or individual stop/category colors.</p>
+        </div>
+        <button type="button" class="btn-icon-sm" id="close-color-drawer" aria-label="Close">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="scheme-grid" id="scheme-grid"></div>
+        <div class="stop-editor" id="stop-editor"></div>
+      </div>
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-ghost" id="reset-colors-btn">Reset Scheme</button>
+        <button type="button" class="btn btn-primary" id="done-colors-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Credits & Boundary Info Modal -->
+  <div class="modal-backdrop hidden" id="credits-modal" role="dialog" aria-modal="true" aria-labelledby="credits-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="credits-modal-title">Boundaries &amp; Sources</h2>
+        <button type="button" class="btn-icon-sm" data-close-modal="credits-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body credits-body">
+        <p><strong>India States &amp; UTs (36):</strong> Official Indian boundary geometry loaded locally from bundled <code>data/states.js</code>, unchanged and masked over neighboring shapes.</p>
+        <p><strong>India Districts (733):</strong> Survey of India district boundaries loaded locally from bundled <code>data/districts.js</code>.</p>
+        <p><strong>Lok Sabha Constituencies (543):</strong> Parliamentary seat polygons loaded from bundled <code>data/constituencies.js</code>.</p>
+        <p><strong>Neighboring Countries:</strong> Muted background context layer from Natural Earth (<code>ne_50m_admin_0_countries</code>), masked behind official Indian borders so no border geometry changes.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="credits-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="data/assembly_meta.js?v=1.1"></script>
+  <script src="db_ui.js?v=5.5"></script>
+  <script src="app.js?v=10.0"></script>
+</body>
+</html>

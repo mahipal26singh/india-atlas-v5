@@ -1,0 +1,19 @@
+# Local SQLite database & safety backups (stays on laptop only)
+database/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

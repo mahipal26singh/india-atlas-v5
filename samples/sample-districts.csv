@@ -1,0 +1,642 @@
+District | State,Sample Population (Lakhs),Urbanization Rate (%),Rainfall (mm) 2022,Rainfall (mm) 2023,Rainfall (mm) 2024,Climate Tier
+Adilabad | Andhra Pradesh,61.96,32.6,593,784,881,Subtropical
+Agra | Uttar Pradesh,29.9,57.9,790,982,786,Humid
+Ahmadabad | Gujarat,28.06,79.9,430,560,478,Subtropical
+Ahmadnagar | Maharashtra,39.81,85.1,937,832,1013,Humid
+Aizawl | Mizoram,15.75,29.1,1836,1563,1750,Humid
+Ajmer | Rajasthan,54.18,74.5,843,583,556,Tropical
+Akola | Maharashtra,6.55,53.5,2312,2059,2029,Subtropical
+Alappuzha | Kerala,21.75,66.2,1875,1644,1428,Semi-Arid
+Aligarh | Uttar Pradesh,7.04,17.8,1460,1477,1336,Semi-Arid
+Alirajpur | Madhya Pradesh,7.34,83.7,1194,946,831,Humid
+Allahabad | Uttar Pradesh,35.32,67.2,1418,1144,1122,Subtropical
+Almora | Uttarakhand,47.63,56.2,1560,1507,1609,Humid
+Alwar | Rajasthan,52.67,73.8,2150,2373,2586,Subtropical
+Ambala | Haryana,63.68,59.8,2175,2326,2353,Subtropical
+Ambedkar Nagar | Uttar Pradesh,13.49,40.2,2385,2666,2675,Arid
+Amravati | Maharashtra,16.31,72.7,2081,1849,1951,Subtropical
+Amreli | Gujarat,19.29,79.8,700,991,865,Semi-Arid
+Amritsar | Punjab,62.52,30.8,1444,1498,1565,Subtropical
+Anand | Gujarat,44.5,62.9,1833,2053,2019,Humid
+Anantapur | Andhra Pradesh,39.02,84.6,2358,2453,2363,Subtropical
+Anantnag | Jammu & Kashmir,32.98,65.8,2142,2362,2122,Semi-Arid
+Anjaw | Arunanchal Pradesh,4.69,71.7,1471,1409,1625,Subtropical
+Anugul | Odisha,44.24,62.5,796,741,995,Subtropical
+Anuppur | Madhya Pradesh,55.23,50.3,646,824,1097,Tropical
+Araria | Bihar,58.82,44.3,465,742,997,Humid
+Ariyalur | Tamil Nadu,61.89,81.3,444,738,564,Semi-Arid
+Ashoknagar | Madhya Pradesh,27.09,33.9,1911,2184,2435,Subtropical
+Auraiya | Uttar Pradesh,61.4,28.5,817,787,764,Subtropical
+Aurangabad | Bihar,23.65,72.3,981,1229,1262,Tropical
+Aurangabad | Maharashtra,33.05,48.3,445,523,732,Semi-Arid
+Azamgarh | Uttar Pradesh,9.69,33.0,1787,1611,1545,Tropical
+Badgam | Jammu & Kashmir,16.4,78.0,1331,1378,1492,Humid
+Bagalkot | Karnataka,50.82,54.8,617,808,557,Humid
+Bageshwar | Uttarakhand,25.68,71.8,782,561,526,Tropical
+Baghpat | Uttar Pradesh,9.4,78.4,615,910,772,Arid
+Bahraich | Uttar Pradesh,57.67,59.9,2031,2159,2127,Subtropical
+Baksa | Assam,60.08,82.1,1436,1439,1465,Humid
+Balaghat | Madhya Pradesh,36.42,57.7,470,250,250,Humid
+Balangir | Odisha,30.72,80.3,2118,2368,2606,Semi-Arid
+Baleshwar | Odisha,43.62,49.6,2029,2203,2377,Arid
+Ballia | Uttar Pradesh,55.73,80.1,1830,1832,1997,Arid
+Balrampur | Uttar Pradesh,20.13,52.7,1835,1900,1992,Tropical
+Banas Kantha | Gujarat,55.27,85.5,2133,2310,2377,Humid
+Banda | Uttar Pradesh,17.66,32.1,2120,2297,2216,Tropical
+Bandipore | Jammu & Kashmir,35.44,13.3,444,437,590,Humid
+Bangalore Rural | Karnataka,13.1,34.4,613,612,520,Semi-Arid
+Bangalore | Karnataka,65.65,65.0,2261,2003,2121,Semi-Arid
+Banka | Bihar,55.72,78.9,970,865,699,Humid
+Bankura | West Bengal,17.93,57.7,1419,1258,1174,Humid
+Banswara | Rajasthan,39.92,83.0,826,731,593,Semi-Arid
+Bara Banki | Uttar Pradesh,13.45,41.6,2344,2506,2273,Subtropical
+Bargarh | Odisha,28.31,54.4,833,1134,1157,Tropical
+Baramula | Jammu & Kashmir,33.69,86.4,1751,1863,1949,Humid
+Baran | Rajasthan,49.84,74.1,554,744,928,Arid
+Barddhaman | West Bengal,29.53,81.7,1724,1551,1835,Semi-Arid
+Bareilly | Uttar Pradesh,67.11,64.9,1276,1422,1683,Semi-Arid
+Barmer | Rajasthan,17.4,10.0,2311,2399,2325,Humid
+Barnala | Punjab,10.64,17.3,838,648,805,Semi-Arid
+Barpeta | Assam,57.57,80.5,1607,1587,1587,Subtropical
+Barwani | Madhya Pradesh,9.99,75.6,2429,2152,1984,Subtropical
+Bastar | Chhattisgarh,11.36,56.2,1499,1520,1433,Humid
+Basti | Uttar Pradesh,10.46,46.3,388,651,417,Semi-Arid
+Bathinda | Punjab,42.96,18.3,432,509,486,Semi-Arid
+Bauda | Odisha,42.1,53.3,975,830,947,Arid
+Begusarai | Bihar,9.1,56.4,1688,1569,1405,Semi-Arid
+Belgaum | Karnataka,47.11,22.8,1745,1620,1519,Semi-Arid
+Bellary | Karnataka,53.52,40.1,929,1129,971,Subtropical
+Betul | Madhya Pradesh,8.87,82.8,2172,1992,1972,Humid
+Bhadrak | Odisha,5.49,37.8,2249,2538,2571,Tropical
+Bhagalpur | Bihar,27.52,33.1,1738,1753,1828,Semi-Arid
+Bhandara | Maharashtra,36.01,27.2,1634,1923,2025,Subtropical
+Bharatpur | Rajasthan,9.74,61.5,1509,1438,1449,Subtropical
+Bharuch | Gujarat,41.34,30.8,2185,2443,2487,Humid
+Bhavnagar | Gujarat,11.05,56.0,1317,1443,1327,Semi-Arid
+Bhilwara | Rajasthan,12.7,60.9,1371,1472,1557,Subtropical
+Bhind | Madhya Pradesh,52.9,63.4,1521,1673,1533,Semi-Arid
+Bhiwani | Haryana,17.41,73.6,1520,1508,1346,Subtropical
+Bhojpur | Bihar,40.76,87.9,581,678,803,Humid
+Bhopal | Madhya Pradesh,26.71,18.7,2031,1917,2126,Humid
+Bid | Maharashtra,59.56,55.4,430,250,396,Humid
+Bidar | Karnataka,55.86,50.9,2284,2491,2615,Arid
+Bijapur | Chhattisgarh,26.47,72.0,519,355,638,Semi-Arid
+Bijapur | Karnataka,6.29,87.7,681,426,351,Arid
+Bijnor | Uttar Pradesh,26.27,24.8,611,475,732,Tropical
+Bikaner | Rajasthan,16.85,81.9,2233,2351,2584,Tropical
+Bilaspur | Chhattisgarh,34.89,12.4,1561,1592,1456,Tropical
+Bilaspur | Himachal Pradesh,48.9,53.8,1659,1860,1653,Tropical
+Birbhum | West Bengal,62.31,11.2,1182,991,754,Arid
+Bishnupur | Manipur,7.61,43.4,1153,1365,1215,Arid
+Bokaro | Jharkhand,59.55,73.3,2042,2030,2158,Humid
+Bongaigaon | Assam,10.99,43.6,1298,1501,1289,Subtropical
+Budaun | Uttar Pradesh,61.24,31.3,2242,2510,2424,Humid
+Bulandshahr | Uttar Pradesh,7.82,76.7,1745,1479,1247,Semi-Arid
+Buldana | Maharashtra,62.67,77.7,2441,2293,2244,Humid
+Bundi | Rajasthan,26.15,51.2,1455,1491,1509,Subtropical
+Burhanpur | Madhya Pradesh,13.99,79.4,1846,1932,1702,Humid
+Buxar | Bihar,47.48,58.0,2273,2025,1970,Arid
+Cachar | Assam,56.82,85.5,1777,1746,1883,Arid
+Central | NCT of Delhi,46.54,74.7,802,1113,1091,Subtropical
+Chamba | Himachal Pradesh,66.1,43.6,681,527,411,Subtropical
+Chamoli | Uttarakhand,65.22,33.9,1523,1714,1825,Semi-Arid
+Champawat | Uttarakhand,64.87,18.4,960,878,1049,Semi-Arid
+Champhai | Mizoram,64.18,38.5,1253,1451,1395,Tropical
+Chamrajnagar | Karnataka,6.38,56.3,2102,2154,2005,Humid
+Chandauli | Uttar Pradesh,2.66,61.9,492,561,372,Semi-Arid
+Chandel | Manipur,27.08,61.1,1392,1431,1705,Tropical
+Chandigarh | Chandigarh,23.18,57.5,1630,1538,1809,Semi-Arid
+Chandrapur | Maharashtra,17.17,49.5,692,892,1143,Arid
+Changlang | Arunanchal Pradesh,58.43,64.8,1417,1419,1174,Semi-Arid
+Chatra | Jharkhand,36.82,33.9,2351,2611,2469,Semi-Arid
+Chennai | Tamil Nadu,39.62,26.8,2046,2086,2134,Semi-Arid
+Chhatarpur | Madhya Pradesh,13.99,55.4,2224,1962,1833,Tropical
+Chhindwara | Madhya Pradesh,9.49,18.1,1708,1527,1691,Tropical
+Chikkaballapura | Karnataka,50.93,54.2,1587,1336,1137,Subtropical
+Chikmagalur | Karnataka,7.54,67.6,1764,1564,1503,Subtropical
+Chirang | Assam,55.57,32.6,1903,2092,1961,Subtropical
+Chitradurga | Karnataka,45.93,86.2,2344,2597,2800,Humid
+Chitrakoot | Uttar Pradesh,45.44,19.9,1448,1422,1687,Tropical
+Chittaurgarh | Rajasthan,49.48,67.6,1358,1394,1347,Arid
+Chittoor | Andhra Pradesh,43.95,69.1,2101,2152,2290,Semi-Arid
+Churachandpur | Manipur,44.83,72.3,1016,1175,1015,Tropical
+Churu | Rajasthan,59.94,27.3,2197,2032,1950,Subtropical
+Coimbatore | Tamil Nadu,43.42,32.3,519,389,379,Subtropical
+Cuddalore | Tamil Nadu,52.22,56.5,1396,1610,1592,Tropical
+Y.s.r. | Andhra Pradesh,61.79,17.1,867,963,974,Subtropical
+Cuttack | Odisha,22.41,35.5,1097,1227,1025,Tropical
+Dadra & Nagar Haveli | Dadara & Nagar Havelli,8.49,53.2,488,374,454,Semi-Arid
+Dakshin Bastar Dantewada | Chhattisgarh,17.72,52.9,1764,1880,1981,Arid
+Dakshin Dinajpur | West Bengal,6.81,51.2,555,538,347,Semi-Arid
+Dakshina Kannada | Karnataka,26.52,27.2,533,565,761,Humid
+Daman | Daman & Diu,34.37,38.9,902,1056,1005,Semi-Arid
+Damoh | Madhya Pradesh,66.02,24.9,1742,1541,1528,Humid
+Darbhanga | Bihar,28.91,71.0,1126,1394,1381,Semi-Arid
+Darjiling | West Bengal,45.77,11.4,1258,1155,1303,Subtropical
+Darrang | Assam,60.57,87.1,895,738,800,Semi-Arid
+Data Not Available | Jammu & Kashmir,12.61,70.1,1822,1690,1712,Tropical
+Datia | Madhya Pradesh,17.45,79.9,2159,1980,2210,Arid
+Davanagere | Karnataka,55.91,47.1,841,595,431,Subtropical
+Debagarh | Odisha,61.99,56.3,397,250,250,Tropical
+Dehradun | Uttarakhand,22.4,30.4,1145,1025,873,Humid
+Deoghar | Jharkhand,35.12,20.6,880,718,942,Tropical
+Deoria | Uttar Pradesh,13.16,23.6,2145,2061,1967,Semi-Arid
+Dewas | Madhya Pradesh,40.27,78.1,398,387,673,Semi-Arid
+Dhalai | Tripura,47.77,42.2,1556,1587,1410,Semi-Arid
+Dhamtari | Chhattisgarh,55.71,87.3,1049,835,699,Subtropical
+Dhanbad | Jharkhand,52.73,24.2,879,661,729,Subtropical
+Dhar | Madhya Pradesh,16.28,28.0,409,635,417,Semi-Arid
+Dharmapuri | Tamil Nadu,38.18,21.1,1110,1171,944,Arid
+Dharwad | Karnataka,63.62,14.2,1659,1746,2011,Semi-Arid
+Dhaulpur | Rajasthan,62.55,63.0,838,792,1042,Arid
+Dhemaji | Assam,5.08,10.1,2248,2143,2286,Arid
+Dhenkanal | Odisha,60.26,17.3,500,660,915,Arid
+Dhubri | Assam,62.87,29.0,1406,1664,1476,Humid
+Dhule | Maharashtra,64.39,42.9,1929,1728,1545,Arid
+Dibang Valley | Arunanchal Pradesh,56.45,18.9,1891,2077,2341,Humid
+Dibrugarh | Assam,12.11,20.0,2314,2370,2660,Arid
+Dindigul | Tamil Nadu,8.55,75.8,2029,2326,2116,Tropical
+Dindori | Madhya Pradesh,60.43,81.7,1324,1462,1472,Humid
+Diu | Daman & Diu,3.79,67.2,1910,2096,2009,Semi-Arid
+Doda | Jammu & Kashmir,63.27,43.2,1358,1419,1214,Semi-Arid
+Dohad | Gujarat,9.13,74.3,866,799,991,Tropical
+Dumka | Jharkhand,53.04,67.7,680,881,899,Subtropical
+Dungarpur | Rajasthan,45.24,87.5,2234,2481,2266,Subtropical
+Durg | Chhattisgarh,48.76,28.9,1132,1355,1428,Semi-Arid
+Dimapur | Nagaland,15.11,64.4,1843,1979,1765,Semi-Arid
+East | NCT of Delhi,31.42,23.3,2106,1869,1706,Semi-Arid
+East | Sikkim,60.4,63.3,597,858,818,Subtropical
+East Garo Hills | Meghalaya,44.69,39.1,2318,2281,2382,Subtropical
+East Godavari | Andhra Pradesh,65.36,41.2,706,799,1082,Humid
+East Kameng | Arunanchal Pradesh,22.47,56.2,2196,2422,2552,Subtropical
+East Khasi Hills | Meghalaya,21.96,85.3,2103,2414,2233,Tropical
+East Nimar | Madhya Pradesh,61.54,12.8,1141,1234,1202,Humid
+East Siang | Arunanchal Pradesh,60.04,43.2,1130,915,1201,Semi-Arid
+Ernakulam | Kerala,11.97,80.3,1185,1214,1345,Humid
+Erode | Tamil Nadu,52.75,61.8,1006,793,876,Semi-Arid
+Etah | Uttar Pradesh,22.28,82.8,719,908,849,Semi-Arid
+Etawah | Uttar Pradesh,47.4,44.3,1750,2040,1950,Semi-Arid
+Faizabad | Uttar Pradesh,44.68,25.2,548,609,741,Semi-Arid
+Faridabad | Haryana,55.61,21.4,762,807,1051,Arid
+Faridkot | Punjab,45.97,22.3,962,1066,1040,Arid
+Farrukhabad | Uttar Pradesh,44.68,19.7,2105,2134,2061,Tropical
+Fatehabad | Haryana,44.43,69.4,960,920,1220,Arid
+Fatehgarh Sahib | Punjab,53.53,51.8,1521,1371,1465,Semi-Arid
+Fatehpur | Uttar Pradesh,66.87,72.1,1787,2039,2051,Tropical
+Firozabad | Uttar Pradesh,60.19,25.0,560,556,783,Humid
+Firozpur | Punjab,45.37,34.9,2064,1877,2116,Humid
+Gadag | Karnataka,28.1,12.5,1225,1333,1375,Arid
+Gajapati | Odisha,64.62,25.4,742,858,1047,Semi-Arid
+Ganderbal | Jammu & Kashmir,59.54,72.0,554,480,635,Humid
+Gandhinagar | Gujarat,30.89,62.7,1521,1281,1373,Arid
+Ganganagar | Rajasthan,50.99,82.8,1788,1675,1506,Subtropical
+Ganjam | Odisha,14.0,44.0,2084,1921,2029,Subtropical
+Garhchiroli | Maharashtra,58.05,20.5,520,705,460,Subtropical
+Garhwa | Jharkhand,14.89,60.0,718,788,1045,Humid
+Garhwal | Uttarakhand,40.27,67.8,705,644,488,Subtropical
+Gautam Buddha Nagar | Uttar Pradesh,14.75,85.2,1881,1939,1803,Subtropical
+Gaya | Bihar,16.28,18.9,1098,827,848,Tropical
+Ghaziabad | Uttar Pradesh,67.18,82.5,1198,1073,1265,Subtropical
+Ghazipur | Uttar Pradesh,38.94,42.9,519,282,532,Tropical
+Giridih | Jharkhand,42.7,82.4,2371,2607,2860,Semi-Arid
+Goalpara | Assam,4.19,12.3,1400,1519,1573,Semi-Arid
+Godda | Jharkhand,23.11,59.0,1589,1787,1542,Semi-Arid
+Golaghat | Assam,16.39,61.1,2278,2355,2476,Tropical
+Gonda | Uttar Pradesh,42.12,24.8,2085,2191,1986,Humid
+Gondiya | Maharashtra,30.34,45.7,1069,1007,976,Tropical
+Gopalganj | Bihar,65.41,75.2,985,992,824,Arid
+Gorakhpur | Uttar Pradesh,16.76,24.1,1768,1616,1670,Humid
+Gulbarga | Karnataka,60.51,10.1,1398,1461,1740,Humid
+Gumla | Jharkhand,35.8,71.8,2084,1900,1739,Arid
+Guna | Madhya Pradesh,33.25,33.5,411,545,670,Arid
+Guntur | Andhra Pradesh,49.66,33.2,2235,1973,1783,Arid
+Gurdaspur | Punjab,31.27,21.6,1262,1354,1244,Humid
+Gurgaon | Haryana,8.32,33.9,1544,1582,1460,Humid
+Gwalior | Madhya Pradesh,64.51,22.8,2414,2732,2794,Humid
+Hailakandi | Assam,13.15,35.7,1392,1446,1479,Humid
+Hamirpur | Himachal Pradesh,8.54,82.4,1078,1086,1332,Tropical
+Hamirpur | Uttar Pradesh,27.26,71.7,883,736,805,Semi-Arid
+Hanumangarh | Rajasthan,32.28,81.3,1620,1369,1197,Tropical
+Haora | West Bengal,12.12,56.1,1373,1688,1470,Semi-Arid
+Harda | Madhya Pradesh,35.72,57.5,1023,1177,1339,Arid
+Hardoi | Uttar Pradesh,54.79,76.4,849,624,611,Subtropical
+Hardwar | Uttarakhand,34.45,25.9,1297,1614,1716,Humid
+Hassan | Karnataka,54.49,17.5,2166,2076,2014,Humid
+Mahamaya Nagar | Uttar Pradesh,45.12,28.3,826,615,704,Arid
+Haveri | Karnataka,60.85,84.3,1761,1938,1728,Humid
+Hazaribagh | Jharkhand,16.0,13.6,2380,2199,2436,Semi-Arid
+Hingoli | Maharashtra,55.45,23.5,2169,2064,1947,Semi-Arid
+Hisar | Haryana,40.9,22.5,494,693,720,Arid
+Hoshangabad | Madhya Pradesh,57.59,34.0,2173,2037,2149,Subtropical
+Hoshiarpur | Punjab,62.65,39.9,955,1168,1066,Humid
+Hugli | West Bengal,66.73,19.0,2013,1773,1943,Semi-Arid
+Hyderabad | Andhra Pradesh,62.24,87.0,835,664,841,Humid
+Idukki | Kerala,30.83,60.4,1142,1152,1020,Tropical
+Imphal East | Manipur,34.19,55.8,792,1080,949,Humid
+Imphal West | Manipur,45.06,74.4,838,1031,1185,Arid
+Indore | Madhya Pradesh,38.46,81.7,1590,1696,1567,Semi-Arid
+Jabalpur | Madhya Pradesh,51.12,58.2,745,759,1010,Semi-Arid
+Jagatsinghapur | Odisha,36.69,38.5,1823,1597,1890,Humid
+Jaintia Hills | Meghalaya,44.45,13.4,1677,1989,1987,Tropical
+Jaipur | Rajasthan,10.19,14.1,1307,1489,1474,Semi-Arid
+Jaisalmer | Rajasthan,5.07,86.0,1024,823,808,Semi-Arid
+Jajapur | Odisha,39.46,62.7,2237,2233,2256,Semi-Arid
+Jalandhar | Punjab,9.4,38.9,1954,2046,1888,Humid
+Jalaun | Uttar Pradesh,46.51,39.7,384,250,320,Arid
+Jalgaon | Maharashtra,2.9,63.5,1711,1726,1749,Arid
+Jalna | Maharashtra,29.92,84.3,890,1093,925,Humid
+Jalor | Rajasthan,7.43,49.0,986,1295,1415,Humid
+Jalpaiguri | West Bengal,31.67,29.1,2145,2303,2369,Semi-Arid
+Jammu | Jammu & Kashmir,57.71,45.0,1253,1016,887,Tropical
+Jamnagar | Gujarat,53.43,30.2,1474,1570,1567,Subtropical
+Jamtara | Jharkhand,49.22,71.2,759,897,889,Tropical
+Jamui | Bihar,16.49,14.1,1947,2259,2248,Semi-Arid
+Janjgir-champa | Chhattisgarh,27.06,81.3,1477,1333,1083,Semi-Arid
+Jashpur | Chhattisgarh,32.97,42.5,1531,1816,1802,Subtropical
+Jaunpur | Uttar Pradesh,45.09,73.7,1045,1036,1179,Subtropical
+Jhabua | Madhya Pradesh,52.31,68.8,756,615,840,Humid
+Jhajjar | Haryana,62.97,35.3,1590,1408,1233,Semi-Arid
+Jhalawar | Rajasthan,51.95,72.3,1817,1970,2157,Semi-Arid
+Jhansi | Uttar Pradesh,16.95,45.0,2101,2105,2233,Subtropical
+Jharsuguda | Odisha,15.73,32.8,2009,2233,2166,Tropical
+Jhunjhunun | Rajasthan,4.32,47.5,2392,2511,2753,Humid
+Jodhpur | Rajasthan,40.94,70.1,1977,1749,1596,Semi-Arid
+Jorhat | Assam,35.98,78.2,525,410,350,Humid
+Junagadh | Gujarat,43.29,37.8,891,729,502,Humid
+Jyotiba Phule Nagar | Uttar Pradesh,19.95,12.6,524,621,496,Humid
+Kachchh | Gujarat,4.51,20.1,1841,1743,1536,Subtropical
+Kaimur (bhabua) | Bihar,8.91,54.2,1768,1809,2062,Semi-Arid
+Kaithal | Haryana,25.54,50.1,479,415,327,Humid
+Kalahandi | Odisha,44.19,85.3,742,820,1105,Subtropical
+Kamrup | Assam,16.84,72.6,1765,1834,1921,Semi-Arid
+Kamrup Metropolitan | Assam,34.56,57.2,1363,1249,1360,Humid
+Kancheepuram | Tamil Nadu,32.71,40.6,538,766,654,Tropical
+Kandhamal | Odisha,64.66,76.8,1772,1550,1374,Subtropical
+Kangra | Himachal Pradesh,65.91,28.2,2207,2050,2195,Subtropical
+Uttar Bastar Kanker | Chhattisgarh,48.02,67.1,501,602,869,Arid
+Kannauj | Uttar Pradesh,30.59,61.2,1520,1677,1549,Humid
+Kanniyakumari | Tamil Nadu,20.28,63.7,1472,1658,1669,Semi-Arid
+Kannur | Kerala,32.65,11.7,2052,1818,1967,Arid
+Kanpur Dehat | Uttar Pradesh,57.02,35.2,2196,2030,1946,Humid
+Kanpur Nagar | Uttar Pradesh,13.97,34.4,936,801,993,Tropical
+Kansiram Nagar | Uttar Pradesh,24.62,63.5,1219,1455,1660,Humid
+Kapurthala | Punjab,34.05,16.5,1599,1656,1885,Semi-Arid
+Karbi Anglong | Assam,26.65,33.4,992,1182,1167,Subtropical
+Kargil | Jammu & Kashmir,53.94,47.8,2297,2524,2387,Semi-Arid
+Karimganj | Assam,66.95,73.3,796,715,1001,Subtropical
+Karimnagar | Andhra Pradesh,39.12,38.7,2074,2229,2300,Semi-Arid
+Karnal | Haryana,30.58,69.0,1513,1319,1321,Subtropical
+Karur | Tamil Nadu,30.42,15.9,644,505,803,Subtropical
+Kasaragod | Kerala,50.31,42.3,1658,1899,1973,Semi-Arid
+Kathua | Jammu & Kashmir,32.51,64.4,967,974,1012,Semi-Arid
+Katihar | Bihar,40.24,73.9,2059,2163,1966,Arid
+Katni | Madhya Pradesh,56.65,74.4,1825,1812,1977,Arid
+Kaushambi | Uttar Pradesh,64.71,58.2,2292,2277,2265,Humid
+Kendrapara | Odisha,61.08,70.0,431,730,930,Humid
+Kendujhar | Odisha,52.49,69.5,420,260,549,Humid
+Khagaria | Bihar,67.86,66.7,2422,2365,2413,Tropical
+Khammam | Andhra Pradesh,5.11,24.6,1793,1894,2163,Semi-Arid
+Kheda | Gujarat,43.16,49.6,2228,2055,1912,Semi-Arid
+Kheri | Uttar Pradesh,40.99,38.4,1510,1393,1485,Arid
+Khordha | Odisha,18.57,86.4,467,491,491,Humid
+Khunti | Jharkhand,57.29,47.5,1130,1298,1140,Semi-Arid
+Kinnaur | Himachal Pradesh,66.91,71.4,1241,1333,1529,Semi-Arid
+Kiphire | Nagaland,13.93,62.8,1399,1585,1797,Humid
+Kishanganj | Bihar,33.16,69.4,1190,1461,1349,Tropical
+Kishtwar | Jammu & Kashmir,59.94,25.3,906,1040,1076,Semi-Arid
+Koch Bihar | West Bengal,65.24,45.4,2130,2098,2310,Tropical
+Kodagu | Karnataka,37.17,43.5,2344,2445,2438,Arid
+Kodarma | Jharkhand,52.56,83.8,1561,1777,2028,Subtropical
+Kohima | Nagaland,6.05,14.4,1940,2188,2168,Subtropical
+Kokrajhar | Assam,39.5,74.6,2401,2123,2335,Subtropical
+Kolar | Karnataka,13.82,48.8,2174,2344,2396,Tropical
+Kolasib | Mizoram,21.67,48.7,1698,1759,1949,Subtropical
+Kolhapur | Maharashtra,37.34,59.3,1204,990,821,Semi-Arid
+Kolkata | West Bengal,10.77,79.4,902,743,583,Arid
+Kollam | Kerala,8.32,85.8,475,319,392,Humid
+Koppal | Karnataka,61.24,16.7,657,668,733,Arid
+Koraput | Odisha,46.31,35.8,1245,996,1017,Arid
+Korba | Chhattisgarh,38.71,38.3,1921,1845,1940,Humid
+Koriya | Chhattisgarh,67.28,85.1,553,318,250,Humid
+Kota | Rajasthan,13.26,50.7,2147,2408,2200,Semi-Arid
+Kottayam | Kerala,28.57,63.2,840,944,1212,Semi-Arid
+Kozhikode | Kerala,61.2,71.6,2063,1852,1616,Semi-Arid
+Krishna | Andhra Pradesh,21.42,11.3,1640,1570,1311,Semi-Arid
+Krishnagiri | Tamil Nadu,57.08,59.4,1687,1546,1531,Humid
+Kulgam | Jammu & Kashmir,25.38,42.4,518,271,542,Semi-Arid
+Kullu | Himachal Pradesh,54.66,73.3,2058,2375,2155,Semi-Arid
+Kupwara | Jammu & Kashmir,53.36,56.6,2372,2226,2424,Humid
+Kurnool | Andhra Pradesh,12.21,47.5,2135,1928,2196,Subtropical
+Kurukshetra | Haryana,34.11,72.9,2052,1962,1872,Humid
+Kurung Kumey | Arunanchal Pradesh,18.81,71.6,1566,1482,1402,Subtropical
+Kushinagar | Uttar Pradesh,63.14,54.1,1165,1134,880,Subtropical
+Lahul & Spiti | Himachal Pradesh,6.42,41.2,2263,2165,2250,Humid
+Lakhimpur | Assam,66.54,83.0,1141,967,1148,Semi-Arid
+Lakhisarai | Bihar,3.04,26.8,567,851,1110,Subtropical
+Lalitpur | Uttar Pradesh,10.43,54.3,462,529,498,Subtropical
+Latehar | Jharkhand,58.21,43.2,1000,995,822,Tropical
+Latur | Maharashtra,32.98,61.5,1585,1646,1402,Humid
+Lawangtlai | Mizoram,62.75,30.6,2377,2123,1922,Semi-Arid
+Leh (ladakh) | Jammu & Kashmir,54.06,52.0,859,934,847,Semi-Arid
+Lohardaga | Jharkhand,31.79,64.4,2240,2488,2668,Subtropical
+Lohit | Arunanchal Pradesh,25.4,17.9,1604,1356,1319,Tropical
+Longleng | Nagaland,32.76,18.7,556,797,851,Humid
+Lower Dibang Valley | Arunanchal Pradesh,25.0,14.0,421,280,250,Arid
+Lower Subansiri | Arunanchal Pradesh,50.99,24.0,1624,1887,1994,Subtropical
+Lucknow | Uttar Pradesh,24.45,14.1,2268,2580,2843,Tropical
+Ludhiana | Punjab,18.32,11.0,562,284,289,Subtropical
+Lunglei | Mizoram,28.79,70.1,2274,2034,1822,Semi-Arid
+Madhepura | Bihar,8.37,61.2,1185,1026,960,Humid
+Madhubani | Bihar,49.85,74.7,1458,1593,1353,Subtropical
+Madurai | Tamil Nadu,58.37,62.7,1101,1019,1200,Arid
+Maharajganj | Uttar Pradesh,61.21,30.1,987,1297,1541,Tropical
+Mahasamund | Chhattisgarh,61.46,82.1,943,1095,1141,Subtropical
+Mahbubnagar | Andhra Pradesh,28.81,52.3,2363,2353,2176,Arid
+Mahe | Puducherry,4.39,25.4,1169,1229,1337,Arid
+Mahendragarh | Haryana,34.64,29.0,2186,2372,2462,Tropical
+Mahesana | Gujarat,21.76,53.6,2443,2407,2595,Arid
+Mahoba | Uttar Pradesh,51.94,63.3,459,657,477,Semi-Arid
+Mainpuri | Uttar Pradesh,50.52,12.0,1238,1499,1419,Arid
+Malappuram | Kerala,19.13,29.3,1930,1706,1542,Tropical
+Maldah | West Bengal,52.69,71.6,1841,2016,1813,Semi-Arid
+Malkangiri | Odisha,36.43,19.6,1233,1013,844,Subtropical
+Mamit | Mizoram,8.28,51.5,1020,925,818,Humid
+Mandi | Himachal Pradesh,17.35,43.6,459,778,549,Arid
+Mandla | Madhya Pradesh,12.86,70.0,1175,922,1062,Humid
+Mandsaur | Madhya Pradesh,46.54,33.5,1701,1967,1947,Subtropical
+Mandya | Karnataka,24.13,39.5,2257,2119,2388,Humid
+Mansa | Punjab,20.52,38.2,2411,2363,2333,Semi-Arid
+Marigaon | Assam,53.19,55.8,509,406,406,Semi-Arid
+Mathura | Uttar Pradesh,26.33,62.8,2228,2304,2174,Semi-Arid
+Mau | Uttar Pradesh,59.52,67.3,1850,1879,1937,Semi-Arid
+Mayurbhanj | Odisha,45.76,74.9,1492,1310,1537,Humid
+Medak | Andhra Pradesh,18.92,56.1,1055,1095,1261,Semi-Arid
+Meerut | Uttar Pradesh,46.88,26.6,977,1272,1528,Arid
+Mewat | Haryana,48.79,77.3,1980,1915,1987,Semi-Arid
+Mirzapur | Uttar Pradesh,52.07,65.0,1655,1559,1647,Subtropical
+Moga | Punjab,40.4,47.7,1499,1502,1721,Semi-Arid
+Mokokchung | Nagaland,21.57,54.2,1870,2179,1958,Tropical
+Mon | Nagaland,55.25,11.7,1141,1451,1629,Semi-Arid
+Moradabad | Uttar Pradesh,55.85,19.8,2377,2606,2626,Humid
+Morena | Madhya Pradesh,53.43,72.1,2394,2681,2641,Subtropical
+Muktsar | Punjab,60.47,30.9,1063,996,996,Subtropical
+Mumbai | Maharashtra,5.89,52.9,446,309,326,Semi-Arid
+Mumbai Suburban | Maharashtra,52.81,20.4,547,470,308,Semi-Arid
+Munger | Bihar,49.17,15.1,2178,2147,2373,Humid
+Murshidabad | West Bengal,34.17,19.5,1466,1403,1183,Tropical
+Muzaffarnagar | Uttar Pradesh,27.49,66.2,1940,1804,2048,Subtropical
+Muzaffarpur | Bihar,64.17,31.8,2354,2357,2104,Subtropical
+Mysore | Karnataka,11.57,45.6,1777,1897,2086,Humid
+Nabarangapur | Odisha,63.72,76.0,1332,1196,1428,Arid
+Nadia | West Bengal,44.93,76.5,1627,1872,1945,Arid
+Nagaon | Assam,2.77,43.2,1513,1759,1577,Arid
+Nagaur | Rajasthan,58.85,61.4,2256,2451,2533,Arid
+Nagpur | Maharashtra,38.66,84.9,675,522,544,Semi-Arid
+Nainital | Uttarakhand,64.68,44.7,2412,2240,2413,Tropical
+Nalanda | Bihar,66.88,53.0,679,887,839,Semi-Arid
+Nalbari | Assam,11.72,46.9,1554,1542,1541,Semi-Arid
+Nalgonda | Andhra Pradesh,53.18,85.2,380,420,692,Subtropical
+Namakkal | Tamil Nadu,47.8,41.3,980,983,762,Subtropical
+Nanded | Maharashtra,19.2,76.5,1384,1364,1636,Semi-Arid
+Nandurbar | Maharashtra,50.75,74.2,1892,1997,2206,Semi-Arid
+Narayanpur | Chhattisgarh,18.26,27.2,912,1009,856,Tropical
+Narmada | Gujarat,29.55,33.0,1565,1454,1648,Humid
+Narsimhapur | Madhya Pradesh,63.55,26.4,1065,824,997,Subtropical
+Nashik | Maharashtra,51.28,55.9,1029,820,589,Tropical
+Navsari | Gujarat,16.13,51.8,1077,1357,1308,Semi-Arid
+Nawada | Bihar,34.77,52.1,1225,969,1151,Arid
+Nayagarh | Odisha,12.48,69.8,2129,2427,2358,Semi-Arid
+Neemuch | Madhya Pradesh,66.4,39.3,712,781,823,Tropical
+Sri Potti Sriramulu Nellore | Andhra Pradesh,29.62,10.8,2348,2646,2819,Humid
+New Delhi | NCT of Delhi,7.54,87.9,2343,2601,2579,Subtropical
+Nizamabad | Andhra Pradesh,13.12,70.5,1034,1275,1366,Semi-Arid
+North | NCT of Delhi,9.12,79.6,1298,1510,1670,Subtropical
+North | Sikkim,25.08,32.5,1285,1139,1145,Subtropical
+North 24 Parganas | West Bengal,18.25,19.3,2208,2294,2098,Humid
+Dima Hasao | Assam,57.61,45.3,2324,2632,2928,Semi-Arid
+North East | NCT of Delhi,19.92,48.3,2148,2287,2556,Semi-Arid
+North Goa | Goa,53.41,35.1,553,625,502,Subtropical
+North Tripura | Tripura,34.01,52.1,778,784,826,Subtropical
+North West | NCT of Delhi,22.95,26.0,1786,1763,1908,Semi-Arid
+Nuapada | Odisha,20.62,85.1,1770,1562,1775,Semi-Arid
+Osmanabad | Maharashtra,52.23,52.0,1105,1340,1619,Subtropical
+Pakur | Jharkhand,33.05,63.3,918,1176,1347,Tropical
+Palakkad | Kerala,11.1,48.1,1224,947,752,Humid
+Palamu | Jharkhand,60.17,40.4,1794,1802,1896,Humid
+Pali | Rajasthan,58.01,87.6,644,675,615,Arid
+Palwal | Haryana,58.95,44.1,1609,1595,1805,Arid
+Panch Mahals | Gujarat,5.25,31.8,2245,2226,1997,Subtropical
+Panchkula | Haryana,45.82,19.7,638,485,533,Tropical
+Panipat | Haryana,43.13,63.5,644,844,1052,Humid
+Panna | Madhya Pradesh,11.43,48.0,771,928,1163,Tropical
+Papum Pare | Arunanchal Pradesh,40.73,85.0,853,928,1191,Subtropical
+Parbhani | Maharashtra,5.96,25.9,415,601,380,Semi-Arid
+Pashchim Champaran | Bihar,15.8,59.6,1188,1418,1582,Humid
+Pashchim Medinipur | West Bengal,55.91,12.3,861,788,983,Subtropical
+Pashchimi Singhbhum | Jharkhand,48.46,10.1,2348,2493,2323,Tropical
+Patan | Gujarat,54.49,43.8,2293,2054,2117,Tropical
+Pathanamthitta | Kerala,37.79,10.3,2295,2099,2352,Tropical
+Patiala | Punjab,32.49,35.8,1930,1866,1837,Arid
+Patna | Bihar,24.59,53.5,2240,2459,2203,Semi-Arid
+Perambalur | Tamil Nadu,48.69,38.8,600,623,434,Humid
+Peren | Nagaland,53.29,22.8,943,1054,840,Humid
+Phek | Nagaland,25.22,33.1,833,865,1089,Subtropical
+Pilibhit | Uttar Pradesh,29.35,28.7,1349,1453,1406,Humid
+Pithoragarh | Uttarakhand,37.77,55.8,2209,2028,1999,Semi-Arid
+Porbandar | Gujarat,29.19,29.3,1879,2082,1896,Subtropical
+Prakasam | Andhra Pradesh,5.27,72.7,1087,929,1151,Subtropical
+Pratapgarh | Rajasthan,46.36,70.1,681,889,717,Humid
+Pratapgarh | Uttar Pradesh,22.19,86.0,1526,1548,1548,Humid
+Pudukkottai | Tamil Nadu,4.54,72.6,2312,2134,2193,Humid
+Pulwama | Jammu & Kashmir,26.87,56.6,2034,2152,2394,Tropical
+Punch | Jammu & Kashmir,30.05,53.1,1444,1387,1159,Semi-Arid
+Pune | Maharashtra,32.34,38.4,575,349,314,Arid
+Purba Champaran | Bihar,42.77,79.1,1190,1286,1488,Semi-Arid
+Purba Medinipur | West Bengal,13.45,81.7,1254,1545,1292,Humid
+Purbi Singhbhum | Jharkhand,9.14,45.5,941,923,729,Subtropical
+Puri | Odisha,5.54,33.4,717,587,658,Arid
+Purnia | Bihar,60.79,22.1,2343,2488,2497,Arid
+Puruliya | West Bengal,20.68,56.5,833,638,841,Arid
+Rae Bareli | Uttar Pradesh,37.59,38.2,598,502,469,Arid
+Raichur | Karnataka,5.43,34.4,1396,1376,1512,Arid
+Raigarh | Chhattisgarh,3.63,74.6,790,800,1003,Subtropical
+Raigarh | Maharashtra,13.6,42.5,752,970,731,Subtropical
+Raipur | Chhattisgarh,18.87,38.7,1721,1716,1487,Subtropical
+Raisen | Madhya Pradesh,59.86,58.5,1915,1899,2084,Subtropical
+Rajouri | Jammu & Kashmir,52.87,21.0,742,1032,1252,Humid
+Rajgarh | Madhya Pradesh,56.57,57.7,1662,1655,1828,Subtropical
+Rajkot | Gujarat,7.03,37.3,2044,2068,2257,Subtropical
+Rajnandgaon | Chhattisgarh,58.01,45.4,1202,1389,1420,Arid
+Rajsamand | Rajasthan,67.13,37.7,1392,1540,1401,Tropical
+Ramanagara | Karnataka,42.58,21.5,447,340,467,Subtropical
+Ramanathapuram | Tamil Nadu,10.47,52.6,754,584,604,Semi-Arid
+Ramban | Jammu & Kashmir,5.03,53.0,2230,2484,2382,Arid
+Ramgarh | Jharkhand,58.75,51.8,1607,1339,1477,Semi-Arid
+Rampur | Uttar Pradesh,19.13,31.1,1630,1655,1686,Subtropical
+Ranchi | Jharkhand,28.98,80.1,708,455,453,Humid
+Rangareddy | Andhra Pradesh,39.24,57.3,1496,1715,1979,Semi-Arid
+Ratlam | Madhya Pradesh,12.67,56.6,1658,1908,2006,Subtropical
+Ratnagiri | Maharashtra,62.84,29.4,1431,1274,1389,Subtropical
+Rayagada | Odisha,47.51,79.4,1631,1654,1660,Humid
+Reasi | Jammu & Kashmir,50.39,46.1,1506,1492,1485,Semi-Arid
+Rewa | Madhya Pradesh,47.15,57.9,888,909,879,Semi-Arid
+Rewari | Haryana,41.28,30.4,1150,1413,1527,Arid
+Ri Bhoi | Meghalaya,7.61,55.5,2199,2477,2562,Arid
+Rohtak | Haryana,20.68,29.2,2415,2493,2397,Tropical
+Rohtas | Bihar,67.75,21.9,1625,1665,1486,Humid
+Rudraprayag | Uttarakhand,64.46,64.5,1316,1412,1224,Semi-Arid
+Rupnagar | Punjab,3.12,85.9,2323,2571,2527,Subtropical
+Sabar Kantha | Gujarat,18.54,12.7,488,354,332,Semi-Arid
+Sagar | Madhya Pradesh,21.46,53.3,973,1081,1283,Arid
+Saharanpur | Uttar Pradesh,59.8,29.4,617,361,250,Semi-Arid
+Saharsa | Bihar,25.22,71.4,1401,1228,1348,Arid
+Sahibganj | Jharkhand,56.49,58.4,1209,1160,1311,Semi-Arid
+Sahibzada Ajit Singh Nagar | Punjab,4.75,42.3,843,988,838,Arid
+Saiha | Mizoram,13.58,27.7,1073,1367,1178,Arid
+Salem | Tamil Nadu,29.64,77.0,817,856,1044,Humid
+Samastipur | Bihar,28.18,43.8,843,952,1151,Semi-Arid
+Samba | Jammu & Kashmir,34.4,33.9,454,431,250,Semi-Arid
+Sambalpur | Odisha,18.87,44.5,736,712,773,Subtropical
+Sangli | Maharashtra,50.47,37.0,1856,1667,1710,Humid
+Sangrur | Punjab,54.31,81.4,1222,1054,1301,Humid
+Sant Kabir Nagar | Uttar Pradesh,67.42,42.6,2266,2277,2164,Arid
+Sant Ravi Das Nagar(bhadohi) | Uttar Pradesh,34.66,58.7,2344,2340,2443,Humid
+Saraikela-kharsawan | Jharkhand,43.41,62.4,1300,1278,1369,Semi-Arid
+Saran (chhapra) | Bihar,52.0,59.6,902,1189,1035,Humid
+Satara | Maharashtra,37.54,82.7,1542,1498,1598,Subtropical
+Satna | Madhya Pradesh,9.3,34.2,2240,2157,2358,Subtropical
+Sehore | Madhya Pradesh,49.74,41.9,1299,1046,932,Subtropical
+Senapati | Manipur,26.61,59.5,905,657,761,Subtropical
+Seoni | Madhya Pradesh,36.99,83.0,1594,1809,1799,Semi-Arid
+Serchhip | Mizoram,26.38,58.7,1263,1048,1039,Subtropical
+Shahdol | Madhya Pradesh,37.07,24.2,1028,1234,1276,Semi-Arid
+Shahid Bhagat Singh Nagar | Punjab,65.99,13.1,1574,1627,1633,Semi-Arid
+Shahjahanpur | Uttar Pradesh,51.2,20.5,1356,1385,1429,Tropical
+Shajapur | Madhya Pradesh,50.82,23.6,971,1012,1152,Subtropical
+Sheikhpura | Bihar,5.24,21.9,696,894,1067,Semi-Arid
+Sheohar | Bihar,12.08,20.8,778,856,701,Semi-Arid
+Sheopur | Madhya Pradesh,31.85,53.4,2281,2118,2192,Subtropical
+Shimla | Himachal Pradesh,54.4,65.1,1980,1883,1961,Arid
+Shimoga | Karnataka,46.78,44.6,1816,1850,1761,Arid
+Shivpuri | Madhya Pradesh,41.19,27.5,2014,1748,1970,Subtropical
+Shrawasti | Uttar Pradesh,51.65,67.4,2187,1936,1831,Semi-Arid
+Shupiyan | Jammu & Kashmir,10.86,17.8,1221,1228,1133,Subtropical
+Sivasagar | Assam,50.98,78.1,1031,795,773,Tropical
+Siddharth Nagar | Uttar Pradesh,5.42,68.1,1202,1340,1500,Subtropical
+Sidhi | Madhya Pradesh,40.04,16.0,1292,1383,1356,Semi-Arid
+Sikar | Rajasthan,52.94,25.6,1339,1652,1785,Humid
+Simdega | Jharkhand,32.09,55.7,1283,1465,1365,Semi-Arid
+Sindhudurg | Maharashtra,23.39,42.5,434,620,676,Subtropical
+Singrauli | Madhya Pradesh,61.64,69.8,2437,2448,2715,Semi-Arid
+Sirmaur | Himachal Pradesh,55.22,21.7,497,472,601,Arid
+Sirohi | Rajasthan,37.3,16.5,1257,1118,934,Arid
+Sirsa | Haryana,59.74,19.0,1263,1070,1367,Arid
+Sitamarhi | Bihar,38.19,80.8,613,800,1025,Tropical
+Sitapur | Uttar Pradesh,8.08,63.8,1692,1993,2192,Humid
+Sivaganga | Tamil Nadu,42.63,13.6,690,907,1026,Tropical
+Siwan | Bihar,36.83,29.4,1839,2026,1869,Semi-Arid
+Solan | Himachal Pradesh,18.78,31.7,1712,1725,1883,Humid
+Solapur | Maharashtra,3.96,84.2,1466,1267,1187,Tropical
+Subarnapur | Odisha,5.22,47.4,679,614,776,Semi-Arid
+Sonbhadra | Uttar Pradesh,19.98,83.5,1966,2169,2256,Semi-Arid
+Sonipat | Haryana,17.51,46.2,2183,2393,2221,Subtropical
+Sonitpur | Assam,27.87,32.8,1848,2061,1975,Arid
+South | NCT of Delhi,7.85,64.3,1780,1825,1639,Semi-Arid
+South | Sikkim,48.72,25.0,2012,2243,2522,Semi-Arid
+South 24 Parganas | West Bengal,16.79,18.1,1012,759,939,Semi-Arid
+South Garo Hills | Meghalaya,56.92,51.4,1694,1666,1858,Humid
+South Goa | Goa,67.02,79.6,1745,1836,1902,Humid
+South Tripura | Tripura,5.11,80.2,686,422,250,Arid
+South West | NCT of Delhi,10.25,60.3,1476,1515,1474,Humid
+Srikakulam | Andhra Pradesh,26.53,80.8,1279,1122,1201,Subtropical
+Srinagar | Jammu & Kashmir,26.66,75.2,1395,1491,1475,Subtropical
+Sultanpur | Uttar Pradesh,3.76,14.2,1865,1831,2043,Humid
+Sundargarh | Odisha,21.98,73.4,783,607,448,Humid
+Supaul | Bihar,42.55,35.9,584,487,609,Subtropical
+Surat | Gujarat,32.33,61.5,1824,1874,1773,Humid
+Surendranagar | Gujarat,24.11,69.9,1268,1169,1337,Subtropical
+Surguja | Chhattisgarh,47.29,22.3,880,897,771,Semi-Arid
+Tamenglong | Manipur,15.03,81.5,1599,1529,1549,Humid
+Tarn Taran | Punjab,19.46,43.3,1658,1723,1950,Humid
+Tawang | Arunanchal Pradesh,45.07,28.1,1182,957,1077,Semi-Arid
+Tehri Garhwal | Uttarakhand,34.87,37.7,1380,1318,1196,Semi-Arid
+Thane | Maharashtra,25.14,56.4,1837,2030,1977,Subtropical
+Thanjavur | Tamil Nadu,14.44,28.7,740,951,1091,Semi-Arid
+The Dangs | Gujarat,27.07,34.1,786,541,758,Semi-Arid
+The Nilgiris | Tamil Nadu,61.04,53.2,1156,1126,962,Arid
+Theni | Tamil Nadu,17.67,39.3,2255,2070,2357,Arid
+Thiruvallur | Tamil Nadu,17.72,19.3,2330,2127,2349,Semi-Arid
+Thiruvananthapuram | Kerala,43.97,37.7,841,930,910,Tropical
+Thiruvarur | Tamil Nadu,40.37,45.5,1841,2040,1893,Subtropical
+Thoothukkudi | Tamil Nadu,49.2,51.1,1089,1123,1292,Arid
+Thoubal | Manipur,47.36,27.5,1511,1579,1474,Subtropical
+Thrissur | Kerala,11.32,64.2,1552,1832,2105,Semi-Arid
+Tikamgarh | Madhya Pradesh,34.14,54.6,1708,1713,1931,Subtropical
+Tinsukia | Assam,66.48,18.9,806,840,866,Humid
+Tirap | Arunanchal Pradesh,10.35,52.1,1963,1809,2042,Arid
+Tiruchirappalli | Tamil Nadu,47.46,22.4,926,690,674,Humid
+Tirunelveli | Tamil Nadu,33.67,78.5,2072,2137,2043,Tropical
+Tiruppur | Tamil Nadu,55.45,61.4,1297,1277,1295,Tropical
+Tiruvannamalai | Tamil Nadu,51.72,59.1,419,250,250,Semi-Arid
+Tonk | Rajasthan,29.16,18.0,798,559,581,Humid
+Tuensang | Nagaland,38.29,63.9,633,922,831,Semi-Arid
+Tumkur | Karnataka,26.15,37.3,2342,2222,2501,Subtropical
+Udaipur | Rajasthan,64.21,76.2,695,721,927,Subtropical
+Udalguri | Assam,34.27,27.4,707,650,889,Semi-Arid
+Udhampur | Jammu & Kashmir,58.39,85.6,446,657,812,Subtropical
+Udham Singh Nagar | Uttarakhand,66.27,76.4,2132,2319,2172,Humid
+Udupi | Karnataka,54.14,33.3,1041,1095,1127,Humid
+Ujjain | Madhya Pradesh,59.04,46.2,1918,2164,2075,Subtropical
+Ukhrul | Manipur,53.44,59.6,2344,2413,2254,Semi-Arid
+Umaria | Madhya Pradesh,65.18,80.6,1476,1254,1114,Semi-Arid
+Una | Himachal Pradesh,67.91,51.7,2147,1946,2110,Semi-Arid
+Unnao | Uttar Pradesh,47.81,10.5,2442,2640,2609,Tropical
+Upper Siang | Arunanchal Pradesh,51.8,61.0,543,266,250,Semi-Arid
+Upper Subansiri | Arunanchal Pradesh,6.46,23.3,2221,2117,1895,Arid
+Uttar Dinajpur | West Bengal,28.07,32.1,2375,2455,2427,Semi-Arid
+Uttara Kannada | Karnataka,42.73,41.2,2237,2071,1878,Subtropical
+Uttarkashi | Uttarakhand,19.9,35.5,2053,2344,2374,Semi-Arid
+Vadodara | Gujarat,21.74,47.0,995,1131,1055,Arid
+Vaishali | Bihar,5.58,49.0,1213,1361,1440,Tropical
+Valsad | Gujarat,31.03,76.7,656,932,754,Subtropical
+Varanasi | Uttar Pradesh,64.03,25.7,2168,2106,1987,Semi-Arid
+Vellore | Tamil Nadu,42.54,31.1,1466,1447,1651,Humid
+Vidisha | Madhya Pradesh,61.12,64.6,647,669,554,Arid
+Viluppuram | Tamil Nadu,23.68,79.0,990,777,835,Humid
+Virudunagar | Tamil Nadu,61.26,18.3,759,544,316,Semi-Arid
+Visakhapatnam | Andhra Pradesh,18.24,45.8,1339,1359,1648,Arid
+Vizianagaram | Andhra Pradesh,52.29,19.2,1878,1862,1840,Subtropical
+Warangal | Andhra Pradesh,57.57,25.9,869,1140,1016,Semi-Arid
+Wardha | Maharashtra,28.51,87.8,2304,2137,2140,Humid
+Washim | Maharashtra,50.05,76.6,489,807,1091,Semi-Arid
+Wayanad | Kerala,16.54,21.2,989,1051,1183,Semi-Arid
+West | NCT of Delhi,34.38,29.3,2407,2694,2615,Humid
+West | Sikkim,23.35,76.6,1504,1539,1547,Semi-Arid
+West Garo Hills | Meghalaya,44.91,26.5,2063,2292,2506,Tropical
+West Godavari | Andhra Pradesh,5.74,85.1,1492,1290,1502,Subtropical
+West Kameng | Arunanchal Pradesh,61.3,47.7,1343,1270,1462,Subtropical
+West Khasi Hills | Meghalaya,38.48,22.6,1433,1435,1687,Humid
+West Nimar | Madhya Pradesh,12.77,32.5,2421,2168,1950,Semi-Arid
+West Siang | Arunanchal Pradesh,63.81,66.0,2121,1883,1936,Subtropical
+West Tripura | Tripura,58.48,74.2,1574,1697,1563,Subtropical
+Wokha | Nagaland,38.17,38.4,492,403,264,Semi-Arid
+Yadgir | Karnataka,34.41,77.0,473,359,552,Subtropical
+Yavatmal | Maharashtra,61.17,66.4,1838,1859,1881,Subtropical
+Zunheboto | Nagaland,49.44,34.7,1818,1977,1891,Tropical
+Kabeerdham | Chhattisgarh,30.64,56.2,733,708,691,Arid
+Yamunanagar | Haryana,4.48,76.6,2060,2041,2324,Semi-Arid
+Jind | Haryana,41.51,15.4,599,521,357,Arid
+Dausa | Rajasthan,64.02,34.0,2220,1961,1889,Tropical
+Karauli | Rajasthan,55.88,63.0,1679,1767,2007,Humid
+Sawai Madhopur | Rajasthan,21.38,15.4,1606,1357,1218,Tropical
+Arwal | Bihar,7.87,84.0,1639,1563,1463,Subtropical
+Jehanabad | Bihar,56.34,64.4,1693,1935,1824,Subtropical
+Nagappattinam | Tamil Nadu,41.32,13.8,1122,1345,1358,Subtropical
+Karaikal | Puducherry,9.41,50.8,1936,2030,2141,Subtropical
+Puducherry | Puducherry,14.73,34.6,730,767,540,Humid
+Yanam | Puducherry,3.54,19.5,1873,1655,1949,Semi-Arid
+Tapi | Gujarat,46.96,71.0,2248,2470,2283,Arid
+Nicobar | Andaman & Nicobar Island,51.66,35.0,808,931,1151,Tropical
+South Andaman | Andaman & Nicobar Island,16.65,30.8,466,517,413,Humid
+North & Middle Andaman | Andaman & Nicobar Island,9.47,67.0,1606,1840,1964,Subtropical
+Lakshadweep | Lakshadweep,17.05,27.9,2022,2011,2281,Semi-Arid

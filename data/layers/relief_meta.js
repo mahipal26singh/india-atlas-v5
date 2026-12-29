@@ -1,0 +1,1 @@
+window.ATLAS_DATA=window.ATLAS_DATA||{};window.ATLAS_DATA["layer_relief_meta"]={"bounds":[[5.615986,67.5],[40.979898,101.25]],"dark":"data/layers/relief_dark.png","light":"data/layers/relief_light.png","width":768,"height":896,"source":"SRTM / GMTED2010 DEM (Mapzen Terrarium z=6) clipped to India boundaries"};

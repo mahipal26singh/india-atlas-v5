@@ -1,0 +1,544 @@
+Constituency,State,Sample Turnout (%) 2014,Sample Turnout (%) 2019,Sample Turnout (%) 2024,Sample Electors (Lakhs),Sample Winner
+Kangra,Himachal Pradesh,56.2,59.8,63.7,12.34,Party B
+Mandi,Himachal Pradesh,63.2,66.8,64.1,20.59,Party B
+Hamirpur,Himachal Pradesh,59.7,62.3,59.8,11.92,Party A
+Shimla,Himachal Pradesh,53.7,56.6,53.9,14.03,Party B
+Gurdaspur,Punjab,68.8,64.3,65.3,16.72,Party A
+Amritsar,Punjab,75.1,75.8,76.1,17.61,Party A
+Khadoor Sahib,Punjab,69.0,71.3,73.6,11.23,Party A
+Jalandhar,Punjab,74.3,76.0,74.0,15.97,Party A
+Hoshiarpur,Punjab,64.9,66.4,71.1,20.07,Party C
+Anandpur Sahib,Punjab,69.0,72.7,76.6,23.61,Party A
+Ludhiana,Punjab,79.6,77.4,80.7,13.63,Party C
+Fatehgarh Sahib,Punjab,60.3,65.1,63.1,19.23,Party A
+Faridkot,Punjab,73.4,73.5,76.0,20.21,Party C
+Firozpur,Punjab,76.9,79.5,83.6,16.29,Party C
+Bathinda,Punjab,58.5,60.6,60.9,18.92,Party C
+Sangrur,Punjab,70.2,73.0,72.1,22.99,Party C
+Patiala,Punjab,56.0,61.1,64.2,12.05,Party A
+Tehri Garhwal,Uttarakhand,69.8,75.1,72.1,18.19,Party A
+Garhwal,Uttarakhand,74.8,72.8,72.4,17.08,Regional
+Almora,Uttarakhand,59.3,62.2,62.1,11.67,Party B
+Nainital-Udhamsingh Nagar,Uttarakhand,50.9,49.5,47.6,22.07,Regional
+Haridwar,Uttarakhand,58.4,60.4,59.4,19.6,Independent
+Ambala,Haryana,73.6,71.9,68.9,17.63,Party B
+Kurukshetra,Haryana,71.3,66.9,66.3,17.93,Regional
+Sirsa,Haryana,72.9,72.5,73.5,17.77,Party A
+Hisar,Haryana,51.9,48.6,52.8,17.43,Party C
+Karnal,Haryana,64.1,63.8,69.1,18.14,Party B
+Sonipat,Haryana,78.5,74.9,77.4,20.63,Party A
+Rohtak,Haryana,53.1,51.4,47.5,18.98,Party A
+Bhiwani-Mahendragarh,Haryana,65.4,65.9,69.1,17.21,Party A
+Gurgaon,Haryana,67.6,71.7,74.0,16.02,Party A
+Faridabad,Haryana,76.5,73.6,70.3,18.99,Party B
+Chandni Chowk,Delhi,61.4,61.2,58.7,20.97,Party A
+Bharatpur,Rajasthan,50.3,46.2,45.0,24.28,Party C
+Karauli-Dholpur,Rajasthan,78.4,81.1,78.9,17.16,Party A
+Dausa,Rajasthan,69.6,74.0,74.7,16.39,Party C
+Tonk-Sawai Madhopur,Rajasthan,77.5,81.9,79.4,17.68,Party B
+Ajmer,Rajasthan,59.0,56.6,61.9,23.73,Party A
+Nagaur,Rajasthan,78.6,77.2,73.5,17.66,Party B
+Pali,Rajasthan,71.5,72.9,71.3,13.05,Party A
+Jodhpur,Rajasthan,76.1,79.8,75.4,11.77,Party A
+Barmer,Rajasthan,70.1,70.3,66.6,21.55,Party B
+Jalore,Rajasthan,48.3,54.0,51.1,16.34,Party A
+Udaipur,Rajasthan,68.1,65.4,60.7,19.87,Regional
+Banswara,Rajasthan,50.3,53.9,50.6,21.55,Party A
+North East Delhi,Delhi,76.3,80.3,79.4,17.29,Party A
+Chittorgarh,Rajasthan,53.7,50.2,46.4,10.4,Party B
+Rajsamand,Rajasthan,59.5,58.1,56.4,23.56,Party A
+Bhilwara,Rajasthan,66.2,67.3,71.7,17.46,Party B
+Kota,Rajasthan,51.5,53.3,50.0,22.96,Party A
+Jhalawar-Baran,Rajasthan,53.6,51.0,55.5,14.14,Party B
+Saharanpur,Uttar Pradesh,73.9,78.1,82.1,17.01,Party C
+Kairana,Uttar Pradesh,50.5,54.8,53.3,11.14,Party A
+Muzaffarnagar,Uttar Pradesh,80.2,76.1,72.0,20.87,Party C
+East Delhi,Delhi,56.4,62.1,60.7,14.89,Party A
+New Delhi,Delhi,71.1,67.5,66.2,19.9,Party A
+Bijnor,Uttar Pradesh,67.0,63.7,63.7,15.88,Party B
+Nagina,Uttar Pradesh,63.3,62.8,64.5,23.18,Party A
+Moradabad,Uttar Pradesh,75.3,81.1,76.2,20.6,Party A
+North West Delhi,Delhi,81.0,78.4,79.3,18.02,Regional
+West Delhi,Delhi,69.0,71.9,68.8,16.65,Party B
+Rampur,Uttar Pradesh,62.2,61.1,58.2,15.79,Party C
+Sambhal,Uttar Pradesh,52.7,56.6,61.6,12.04,Regional
+Amroha,Uttar Pradesh,65.4,63.4,66.5,18.91,Regional
+Meerut,Uttar Pradesh,48.5,52.3,50.8,19.43,Party A
+Baghpat,Uttar Pradesh,59.2,56.9,57.2,21.07,Party C
+Ghaziabad,Uttar Pradesh,56.7,55.6,51.4,22.17,Regional
+Gautam Buddha Nagar,Uttar Pradesh,81.0,79.1,80.6,20.55,Party B
+Bulandshahr,Uttar Pradesh,56.4,57.7,56.5,16.44,Party A
+Aligarh,Uttar Pradesh,56.9,59.9,61.3,10.82,Party B
+Hathras,Uttar Pradesh,58.0,62.1,67.0,20.48,Party A
+South Delhi,Delhi,53.3,52.0,53.8,15.29,Party A
+Ganganagar,Rajasthan,58.5,56.1,59.0,21.19,Party B
+Bikaner,Rajasthan,55.0,60.3,61.1,22.76,Regional
+Churu,Rajasthan,71.0,76.4,81.3,22.71,Party A
+Jhunjhunu,Rajasthan,51.6,50.7,50.9,23.77,Party B
+Sikar,Rajasthan,59.0,64.8,67.4,10.05,Party A
+Jaipur Rural,Rajasthan,74.0,78.0,74.4,24.43,Party B
+Jaipur,Rajasthan,57.2,62.8,65.1,18.22,Party B
+Alwar,Rajasthan,50.2,52.8,49.6,15.16,Party A
+Mathura,Uttar Pradesh,48.7,47.2,51.8,18.66,Party C
+Agra,Uttar Pradesh,72.5,76.3,77.0,21.48,Party C
+Fatehpur Sikri,Uttar Pradesh,80.3,81.5,79.1,9.87,Independent
+Firozabad,Uttar Pradesh,71.5,67.3,69.7,9.87,Party C
+Mainpuri,Uttar Pradesh,74.3,75.0,78.8,13.92,Party A
+Etah,Uttar Pradesh,77.8,81.3,77.7,22.5,Party B
+Badaun,Uttar Pradesh,75.7,73.3,71.6,20.32,Party B
+Aonla,Uttar Pradesh,74.3,70.0,65.7,21.89,Independent
+Khagaria,Bihar,51.5,48.5,46.2,17.22,Party A
+Bhagalpur,Bihar,64.3,63.9,60.1,15.39,Regional
+Banka,Bihar,48.5,51.9,52.2,11.89,Party B
+Munger,Bihar,69.6,70.1,73.6,19.45,Regional
+Nalanda,Bihar,77.7,76.7,74.8,23.37,Party A
+Patna Sahib,Bihar,53.8,52.0,50.4,17.68,Independent
+Pataliputra,Bihar,76.0,81.7,80.7,22.55,Party B
+Arrah,Bihar,49.9,53.3,50.6,10.14,Party A
+Bareilly,Uttar Pradesh,60.7,59.7,60.1,20.26,Party B
+Pilibhit,Uttar Pradesh,75.7,80.8,80.3,24.12,Party A
+Shahjahanpur,Uttar Pradesh,74.5,79.8,80.9,15.34,Regional
+Kheri,Uttar Pradesh,66.3,71.7,75.1,21.95,Party B
+Dhaurahra,Uttar Pradesh,77.5,82.6,84.4,21.29,Party B
+Sitapur,Uttar Pradesh,49.1,47.9,47.9,20.22,Party A
+Hardoi,Uttar Pradesh,73.4,70.2,74.7,12.39,Independent
+Misrikh,Uttar Pradesh,71.2,66.7,69.6,12.16,Party B
+Unnao,Uttar Pradesh,51.4,48.9,50.9,22.56,Party B
+Mohanlalganj,Uttar Pradesh,54.2,58.2,55.6,14.86,Party A
+Lucknow,Uttar Pradesh,69.5,75.4,76.4,19.26,Party A
+Rae Bareli,Uttar Pradesh,49.5,54.9,51.1,14.63,Party B
+Amethi,Uttar Pradesh,61.3,67.0,69.5,15.1,Party B
+Sultanpur,Uttar Pradesh,56.2,60.7,57.3,15.18,Independent
+Pratapgarh,Uttar Pradesh,64.0,68.7,64.5,10.58,Party A
+Farrukhabad,Uttar Pradesh,60.8,57.9,57.9,22.54,Party A
+Etawah,Uttar Pradesh,48.8,54.2,56.2,23.44,Party A
+Kannauj,Uttar Pradesh,81.3,83.5,79.5,23.94,Party B
+Kanpur,Uttar Pradesh,56.1,53.2,57.6,16.64,Party B
+Akbarpur,Uttar Pradesh,60.0,64.2,67.5,13.15,Party C
+Jalaun,Uttar Pradesh,73.5,71.0,76.5,12.25,Party A
+Jhansi,Uttar Pradesh,79.2,81.9,84.3,18.59,Regional
+Hamirpur,Uttar Pradesh,65.3,67.0,64.4,10.26,Party B
+Banda,Uttar Pradesh,78.3,79.4,75.8,19.98,Party B
+Fatehpur,Uttar Pradesh,75.1,77.4,78.0,10.03,Regional
+Kaushambi,Uttar Pradesh,49.5,48.8,53.8,11.4,Party B
+Phulpur,Uttar Pradesh,78.6,75.7,76.2,16.8,Party B
+Allahabad,Uttar Pradesh,79.1,76.5,78.7,24.19,Party B
+Barabanki,Uttar Pradesh,66.2,66.7,68.0,18.67,Party A
+Faizabad,Uttar Pradesh,79.7,84.2,84.7,16.19,Party B
+Ambedkar Nagar,Uttar Pradesh,80.4,84.9,85.3,12.25,Party A
+Bahraich,Uttar Pradesh,68.1,69.9,72.0,23.26,Party A
+Kaiserganj,Uttar Pradesh,56.0,53.8,53.2,11.51,Party C
+Shrawasti,Uttar Pradesh,58.3,55.2,59.2,17.35,Party B
+Gonda,Uttar Pradesh,67.8,68.9,73.8,22.6,Regional
+Domariyaganj,Uttar Pradesh,51.2,49.5,50.2,20.78,Party A
+Basti,Uttar Pradesh,81.9,85.1,86.0,13.85,Party B
+Sant Kabir Nagar,Uttar Pradesh,69.7,65.4,69.5,23.2,Party A
+Maharajganj,Uttar Pradesh,49.8,47.2,45.0,22.49,Party B
+Gorakhpur,Uttar Pradesh,70.3,72.1,70.9,17.41,Party A
+Kushi Nagar,Uttar Pradesh,48.6,44.7,45.0,21.45,Party A
+Deoria,Uttar Pradesh,56.0,54.0,56.6,11.62,Party B
+Bansgaon,Uttar Pradesh,61.2,63.7,59.8,14.87,Party C
+Lalganj,Uttar Pradesh,55.6,59.9,58.8,11.4,Party A
+Azamgarh,Uttar Pradesh,76.9,79.0,74.1,16.49,Party A
+Ghosi,Uttar Pradesh,64.6,66.3,63.0,13.46,Regional
+Salempur,Uttar Pradesh,57.6,62.9,68.2,10.98,Party B
+Ballia,Uttar Pradesh,74.3,72.2,74.6,22.25,Party B
+Jaunpur,Uttar Pradesh,77.4,80.0,79.1,14.45,Party A
+Machhlishahr,Uttar Pradesh,55.8,52.6,56.7,16.57,Regional
+Ghazipur,Uttar Pradesh,78.9,75.2,73.1,17.15,Regional
+Chandauli,Uttar Pradesh,66.4,68.3,73.2,24.21,Party A
+Varanasi,Uttar Pradesh,58.2,63.3,64.5,18.5,Regional
+Bhadohi,Uttar Pradesh,68.5,74.3,73.5,20.26,Party A
+Mirzapur,Uttar Pradesh,53.1,52.9,54.8,11.2,Party B
+Robertsganj,Uttar Pradesh,80.8,77.5,73.0,16.17,Party A
+Valmiki Nagar,Bihar,61.9,62.6,57.8,15.5,Party A
+Paschim Champaran,Bihar,52.7,48.5,45.5,19.23,Regional
+Purvi Champaran,Bihar,59.7,63.5,64.3,14.85,Party A
+Sheohar,Bihar,68.2,73.5,68.6,20.15,Party B
+Sitamarhi,Bihar,71.2,70.2,68.8,15.37,Party C
+Madhubani,Bihar,72.8,69.8,68.6,16.26,Party A
+Jhanjharpur,Bihar,60.6,65.6,61.3,22.48,Regional
+Supaul,Bihar,54.7,55.8,52.8,19.23,Party C
+Araria,Bihar,53.0,48.9,47.3,21.87,Party A
+Kishanganj,Bihar,71.3,67.5,63.3,22.74,Independent
+Katihar,Bihar,52.0,56.4,53.4,9.57,Party A
+Purnia,Bihar,79.3,78.2,74.4,24.19,Party C
+Madhepura,Bihar,70.4,75.4,74.2,21.9,Independent
+Darbhanga,Bihar,82.0,83.7,82.8,14.45,Party B
+Muzaffarpur,Bihar,66.2,70.8,72.7,22.78,Party A
+Vaishali,Bihar,65.8,63.2,63.7,22.48,Regional
+Gopalganj,Bihar,80.6,79.3,83.8,20.76,Party C
+Siwan,Bihar,76.3,74.7,72.4,12.05,Party A
+Maharajganj,Bihar,69.4,67.5,69.1,16.92,Regional
+Saran,Bihar,60.4,56.8,56.3,20.26,Party A
+Hajipur,Bihar,70.5,75.6,80.6,17.19,Independent
+Ujiarpur,Bihar,71.6,74.4,74.2,23.8,Regional
+Samastipur,Bihar,71.9,72.8,69.0,14.93,Party A
+Begusarai,Bihar,54.7,56.0,58.4,20.0,Party A
+Buxar,Bihar,59.7,65.5,64.0,20.47,Party C
+Sasaram,Bihar,78.0,79.4,78.3,17.19,Party B
+Karakat,Bihar,68.0,64.4,65.5,11.42,Party C
+Jahanabad,Bihar,54.0,52.7,49.4,14.01,Party C
+Aurangabad,Bihar,66.5,70.1,68.5,13.02,Regional
+Gaya,Bihar,56.4,59.9,64.3,17.13,Party A
+Nawada,Bihar,58.6,56.4,59.3,22.5,Regional
+Jamui,Bihar,65.3,67.6,71.8,15.85,Regional
+Sikkim,Sikkim,80.2,82.1,81.0,14.44,Party C
+Arunachal West,Arunachal Pradesh,69.7,68.6,73.9,12.05,Party A
+Arunachal East,Arunachal Pradesh,59.4,56.3,53.6,9.75,Party B
+Nagaland,Nagaland,60.4,57.2,54.4,12.62,Party B
+Inner Manipur,Manipur,68.2,68.7,63.9,17.12,Party A
+Outer Manipur,Manipur,49.9,54.2,55.9,24.15,Party A
+Mizoram,Mizoram,56.4,54.8,58.4,18.09,Party A
+Tripura East,Tripura,75.0,78.5,74.1,14.16,Party B
+Shillong,Meghalaya,58.4,57.7,58.9,20.39,Party C
+Tura,Meghalaya,66.1,63.5,66.2,17.26,Party B
+Karimganj,Assam,57.2,58.6,58.8,22.42,Party A
+Silchar,Assam,75.9,81.7,81.7,20.97,Party A
+Autonomous District,Assam,49.1,52.5,55.7,23.33,Party A
+Dhubri,Assam,69.5,68.5,69.2,15.97,Party A
+Kokrajhar,Assam,81.6,85.4,82.3,14.15,Party A
+Barpeta,Assam,71.9,73.5,71.7,17.57,Independent
+Gauhati,Assam,77.4,80.3,84.7,12.38,Party A
+Mangaldoi,Assam,49.1,50.9,56.3,11.0,Party B
+Tezpur,Assam,62.0,67.9,67.9,18.32,Party A
+Nowgong,Assam,53.0,51.8,57.0,22.02,Party A
+Kaliabor,Assam,50.1,54.5,59.8,22.67,Party B
+Jorhat,Assam,77.1,78.1,80.3,10.01,Regional
+Dibrugarh,Assam,68.9,71.8,75.6,21.96,Party B
+Lakhimpur,Assam,77.9,80.8,83.6,9.63,Regional
+Cooch Behar,West Bengal,54.6,59.6,55.1,13.13,Party C
+Alipurduars,West Bengal,68.6,69.6,68.9,13.37,Party A
+Jalpaiguri,West Bengal,75.3,75.2,71.9,9.82,Party A
+Darjeeling,West Bengal,76.2,77.2,72.5,9.89,Party A
+Raiganj,West Bengal,49.9,46.7,45.0,22.16,Party A
+Balurghat,West Bengal,71.1,71.6,76.5,19.13,Party A
+Maldaha Uttar,West Bengal,50.0,50.8,52.4,10.11,Party C
+Maldaha Dakshin,West Bengal,54.6,58.6,55.6,21.87,Party B
+Jangipur,West Bengal,53.3,58.2,55.8,17.08,Party B
+Baharampur,West Bengal,55.9,55.5,58.9,14.31,Party A
+Murshidabad,West Bengal,53.1,51.2,46.5,19.06,Party A
+Krishnanagar,West Bengal,68.9,65.0,65.2,11.55,Regional
+Ranaghat,West Bengal,62.8,68.5,68.8,21.6,Party A
+Bangaon,West Bengal,79.8,85.2,81.0,23.05,Party A
+Barrackpore,West Bengal,73.0,72.7,74.3,11.44,Party B
+Dum Dum,West Bengal,65.6,61.7,60.3,12.91,Regional
+Barasat,West Bengal,63.5,63.3,64.7,18.21,Party A
+Basirhat,West Bengal,80.2,83.5,87.3,10.19,Party C
+Jaynagar,West Bengal,81.9,87.0,83.4,22.32,Party B
+Mathurapur,West Bengal,52.2,55.3,56.8,16.8,Party B
+Diamond Harbour,West Bengal,80.9,81.3,84.9,10.27,Party A
+Jadavpur,West Bengal,49.0,54.0,53.1,15.96,Party B
+Uluberia,West Bengal,76.5,75.8,70.8,23.17,Regional
+Serampore,West Bengal,77.9,80.3,77.9,23.06,Party B
+Hooghly,West Bengal,53.2,58.0,56.3,21.72,Party B
+Arambagh,West Bengal,76.1,73.0,69.3,20.49,Regional
+Tamluk,West Bengal,55.2,57.2,53.9,14.48,Party B
+Kolkata Dakshin,West Bengal,81.4,78.8,75.9,13.46,Regional
+Kolkata Uttar,West Bengal,80.9,82.5,81.4,14.67,Regional
+Kanthi,West Bengal,77.8,77.4,80.3,13.36,Party A
+Ghatal,West Bengal,53.1,48.9,49.9,20.83,Party B
+Jhargram,West Bengal,73.0,71.1,72.0,16.45,Party A
+Medinipur,West Bengal,54.0,53.9,58.7,15.95,Party A
+Purulia,West Bengal,51.6,53.2,50.2,11.18,Party A
+Howrah,West Bengal,69.8,72.3,68.8,19.36,Party B
+Bankura,West Bengal,67.4,64.6,60.8,14.19,Party B
+Bishnupur,West Bengal,58.3,59.2,59.9,23.27,Party A
+Bardhaman Purba,West Bengal,58.3,61.3,62.1,19.01,Party A
+Bardhaman-Durgapur,West Bengal,54.4,54.8,56.7,9.83,Independent
+Asansol,West Bengal,48.6,52.7,52.3,22.6,Party A
+Bolpur,West Bengal,79.2,83.4,82.5,20.88,Party A
+Birbhum,West Bengal,74.6,74.4,75.9,15.83,Regional
+Bargarh,Orissa,73.5,76.2,76.6,23.39,Party B
+Sundargarh,Orissa,62.2,67.5,72.3,21.59,Party C
+Sambalpur,Orissa,81.7,86.8,88.0,14.54,Party A
+Keonjhar,Orissa,67.0,70.4,66.9,13.07,Independent
+Mayurbhanj,Orissa,81.8,84.2,85.2,10.51,Party B
+Balasore,Orissa,70.8,75.7,79.2,12.71,Party B
+Bhadrak,Orissa,75.8,79.4,78.7,18.11,Party C
+Jajpur,Orissa,60.0,61.3,60.7,16.24,Party A
+Dhenkanal,Orissa,51.2,56.5,55.3,19.41,Party A
+Bolangir,Orissa,60.1,61.6,57.7,20.04,Party A
+Kalahandi,Orissa,78.7,77.0,77.7,15.8,Party B
+Nabarangpur,Orissa,67.0,70.3,73.7,18.27,Regional
+Kandhamal,Orissa,60.2,62.5,66.7,22.32,Party B
+Cuttack,Orissa,75.3,76.2,73.1,15.92,Party A
+Kendrapara,Orissa,72.3,68.8,69.5,18.0,Party A
+Jagatsinghpur,Orissa,73.2,74.7,79.8,10.91,Party A
+Puri,Orissa,68.5,66.0,63.6,22.9,Party A
+Bhubaneswar,Orissa,52.9,49.1,48.3,14.63,Party A
+Aska,Orissa,66.5,69.2,66.3,16.73,Regional
+Berhampur,Orissa,51.1,52.2,56.1,12.08,Party A
+Koraput,Orissa,72.1,68.5,63.7,23.23,Party B
+Surguja,Chhattisgarh,80.9,86.1,88.0,21.04,Regional
+Raigarh,Chhattisgarh,64.1,59.8,64.2,10.8,Regional
+Janjgir-Champa,Chhattisgarh,54.1,55.1,51.9,20.61,Party B
+Korba,Chhattisgarh,59.8,60.9,65.2,21.92,Party A
+Bilaspur,Chhattisgarh,60.2,63.0,66.5,16.71,Regional
+Rajnandgaon,Chhattisgarh,63.5,62.8,60.0,15.24,Regional
+Durg,Chhattisgarh,58.8,55.9,57.3,18.31,Regional
+Raipur,Chhattisgarh,60.4,57.1,53.0,16.85,Party B
+Mahasamund,Chhattisgarh,73.3,75.6,71.5,20.74,Regional
+Bastar,Chhattisgarh,67.4,69.8,73.4,9.59,Regional
+Kanker,Chhattisgarh,76.1,79.1,78.5,23.12,Party A
+Morena,Madhya Pradesh,77.3,81.9,80.9,10.83,Party A
+Bhind,Madhya Pradesh,71.8,74.2,72.4,15.99,Party A
+Gwalior,Madhya Pradesh,65.8,68.0,72.1,13.84,Party A
+Guna,Madhya Pradesh,81.2,81.9,81.4,10.79,Party C
+Sagar,Madhya Pradesh,52.9,52.3,51.8,11.98,Party A
+Tikamgarh,Madhya Pradesh,58.6,57.4,61.9,17.67,Party C
+Damoh,Madhya Pradesh,51.1,51.2,50.5,24.03,Regional
+Khajuraho,Madhya Pradesh,61.3,58.5,63.7,11.23,Party B
+Satna,Madhya Pradesh,49.5,45.2,49.0,20.07,Party B
+Rewa,Madhya Pradesh,60.3,62.2,65.3,19.77,Party A
+Sidhi,Madhya Pradesh,74.9,71.4,66.7,12.39,Party B
+Shahdol,Madhya Pradesh,75.4,77.0,72.2,18.15,Party A
+Jabalpur,Madhya Pradesh,74.1,78.8,77.7,16.09,Party A
+Mandla,Madhya Pradesh,62.9,64.7,60.2,10.82,Regional
+Balaghat,Madhya Pradesh,71.5,67.0,64.7,13.02,Regional
+Chhindwara,Madhya Pradesh,61.3,66.4,64.6,11.86,Party A
+Hoshangabad,Madhya Pradesh,49.1,52.2,49.3,13.01,Party A
+Vidisha,Madhya Pradesh,81.8,85.6,87.0,23.43,Party B
+Bhopal,Madhya Pradesh,53.4,55.9,53.1,22.9,Party A
+Rajgarh,Madhya Pradesh,80.6,78.6,76.1,11.86,Party B
+Dewas,Madhya Pradesh,50.4,53.1,57.7,22.2,Party A
+Ujjain,Madhya Pradesh,71.8,75.4,72.8,18.55,Party A
+Mandsour,Madhya Pradesh,73.3,78.2,74.4,12.42,Party A
+Ratlam,Madhya Pradesh,67.0,63.9,66.0,11.31,Party A
+Dhar,Madhya Pradesh,54.4,55.2,52.6,10.56,Party A
+Indore,Madhya Pradesh,68.3,66.9,71.5,21.84,Regional
+Khargone,Madhya Pradesh,75.1,76.3,79.9,21.14,Party A
+Khandwa,Madhya Pradesh,66.4,64.8,66.3,13.38,Party A
+Betul,Madhya Pradesh,72.2,71.1,73.6,13.71,Party B
+Kachchh,Gujarat,52.9,56.2,53.3,13.17,Party A
+Banaskantha,Gujarat,80.8,85.4,83.7,15.78,Party A
+Patan,Gujarat,56.6,56.1,56.1,22.96,Regional
+Mahesana,Gujarat,54.1,55.3,51.4,13.47,Independent
+Sabarkantha,Gujarat,60.2,62.2,60.2,13.17,Regional
+Gandhinagar,Gujarat,72.1,68.9,71.5,21.68,Party A
+Ahmedabad East,Gujarat,79.5,78.4,82.1,21.18,Party B
+Ahmedabad West,Gujarat,61.3,63.9,65.7,12.91,Party B
+Surendranagar,Gujarat,50.8,54.3,55.2,23.76,Party A
+Rajkot,Gujarat,54.5,59.0,58.0,12.93,Party B
+Porbandar,Gujarat,80.0,82.8,81.4,21.95,Party B
+Jamnagar,Gujarat,75.8,81.4,76.5,17.0,Party A
+Junagadh,Gujarat,67.7,64.6,60.5,18.7,Party A
+Amreli,Gujarat,69.4,67.4,65.9,17.81,Party A
+Bhavnagar,Gujarat,67.5,63.2,66.2,22.32,Party A
+Anand,Gujarat,52.3,55.9,56.9,24.49,Party A
+Kheda,Gujarat,48.8,49.2,45.0,16.09,Party B
+Panchmahal,Gujarat,72.4,70.7,72.1,20.42,Party B
+Dahod,Gujarat,59.5,64.0,61.1,24.39,Regional
+Vadodara,Gujarat,62.7,64.5,64.9,16.43,Party B
+Chhota Udaipur,Gujarat,62.6,60.8,59.2,9.72,Party A
+Bharuch,Gujarat,59.3,58.8,63.9,21.51,Party C
+Bardoli,Gujarat,50.0,53.0,55.4,18.08,Party A
+Surat,Gujarat,72.1,69.9,74.0,19.7,Party A
+Navsari,Gujarat,81.6,79.8,84.0,14.29,Party B
+Valsad,Gujarat,51.9,54.6,55.2,13.43,Party B
+Nandurbar,Maharashtra,80.6,86.1,87.2,24.18,Party C
+Dhule,Maharashtra,73.1,74.1,76.7,23.45,Party B
+Jalgaon,Maharashtra,51.7,54.9,59.4,21.86,Party A
+Raver,Maharashtra,66.4,66.2,67.6,21.3,Party B
+Buldhana,Maharashtra,75.5,74.3,72.3,20.49,Regional
+Akola,Maharashtra,62.7,58.2,60.2,16.18,Party A
+Amravati,Maharashtra,51.1,48.0,50.8,16.85,Party B
+Wardha,Maharashtra,52.5,50.3,51.0,14.23,Party B
+Ramtek,Maharashtra,58.8,63.7,68.0,18.07,Party B
+Satara,Maharashtra,58.3,62.2,66.0,11.71,Regional
+Ratnagiri-Sindhudurg,Maharashtra,49.5,48.6,53.1,21.44,Party B
+Kolhapur,Maharashtra,66.2,66.2,70.4,11.59,Party C
+Nagpur,Maharashtra,76.4,76.5,76.0,23.9,Regional
+Bhandara-Gondiya,Maharashtra,57.9,57.9,55.1,21.71,Party A
+Gadchiroli-Chimur,Maharashtra,58.7,57.7,57.2,18.41,Party B
+Chandrapur,Maharashtra,77.0,80.9,81.4,22.52,Independent
+Yavatmal-Washim,Maharashtra,68.4,69.1,66.1,17.29,Party A
+Hingoli,Maharashtra,60.6,65.5,64.8,12.38,Party A
+Nanded,Maharashtra,72.4,70.6,69.2,17.36,Party B
+Parbhani,Maharashtra,60.4,57.8,60.4,12.72,Party C
+Jalna,Maharashtra,63.2,61.8,62.6,19.43,Regional
+Aurangabad,Maharashtra,65.3,61.3,63.4,21.64,Party B
+Dindori,Maharashtra,54.0,55.0,55.5,11.64,Party B
+Nashik,Maharashtra,64.8,68.4,73.8,23.41,Party A
+Palghar,Maharashtra,72.1,76.7,78.9,10.92,Party B
+Bhiwandi,Maharashtra,68.5,66.0,69.8,13.3,Party A
+Hatkanangle,Maharashtra,53.1,58.6,61.6,24.46,Independent
+Adilabad,Telangana,77.8,74.3,70.2,20.81,Party A
+Peddapalle,Telangana,57.3,57.8,56.4,22.6,Party A
+Karimnagar,Telangana,76.2,76.5,80.9,16.41,Party A
+Nizamabad,Telangana,54.2,51.1,56.3,17.6,Party A
+Kalyan,Maharashtra,75.0,79.3,80.9,23.67,Party B
+Thane,Maharashtra,72.3,77.3,78.7,20.65,Party A
+Mumbai North Central,Maharashtra,53.7,50.7,49.6,12.52,Party B
+Mumbai North,Maharashtra,71.1,75.8,76.8,19.44,Independent
+Raigad,Maharashtra,78.0,81.6,78.3,19.9,Party A
+Maval,Maharashtra,51.2,56.8,53.8,11.53,Party B
+Mumbai North West,Maharashtra,74.6,75.2,76.1,13.57,Party A
+Pune,Maharashtra,50.2,55.2,51.6,14.38,Regional
+Baramati,Maharashtra,63.2,59.8,54.9,11.74,Party A
+Shirur,Maharashtra,57.5,59.3,57.6,19.84,Regional
+Ahmednagar,Maharashtra,78.8,74.4,76.8,19.23,Regional
+Shirdi,Maharashtra,53.5,51.8,51.9,20.85,Party B
+Beed,Maharashtra,66.4,65.2,64.8,21.06,Party B
+Mumbai North East,Maharashtra,69.2,74.3,69.4,12.35,Party A
+Osmanabad,Maharashtra,70.7,70.5,72.5,18.97,Party A
+Latur,Maharashtra,49.7,51.6,48.4,16.85,Party A
+Solapur,Maharashtra,55.6,60.3,61.2,17.09,Party A
+Madha,Maharashtra,67.8,67.9,71.8,23.13,Regional
+Sangli,Maharashtra,54.6,51.2,55.2,22.58,Party B
+Mumbai South,Maharashtra,48.3,46.2,48.3,22.27,Party A
+Mumbai South,Maharashtra,48.3,46.2,48.3,22.27,Party A
+Zahirabad,Telangana,49.7,53.8,51.8,12.46,Independent
+Medak,Telangana,71.1,75.7,75.9,13.93,Party A
+Malkajgiri,Telangana,80.4,76.6,80.2,14.29,Regional
+Secunderabad,Telangana,60.9,59.2,63.8,12.09,Party B
+Hyderabad,Telangana,80.3,82.1,78.1,18.05,Party A
+Chevella,Telangana,61.4,61.8,58.9,18.17,Party B
+Mahabubnagar,Telangana,73.9,69.9,67.9,12.62,Party A
+Nagarkurnool,Telangana,69.3,69.2,71.8,15.62,Regional
+Nalgonda,Telangana,74.6,80.6,76.9,19.2,Party C
+Bhongir,Telangana,63.2,59.0,58.4,11.57,Party A
+Warangal,Telangana,58.3,61.6,56.9,23.67,Party B
+Mahabubabad,Telangana,72.7,77.3,73.5,13.91,Party B
+Khammam,Telangana,48.2,49.9,48.6,14.04,Party B
+Araku,Andhra Pradesh,57.8,54.1,56.9,22.18,Party A
+Srikakulam,Andhra Pradesh,72.0,74.7,79.2,9.95,Party A
+Vizianagaram,Andhra Pradesh,62.1,58.5,57.0,16.95,Party A
+Visakhapatnam,Andhra Pradesh,61.1,66.9,63.8,24.31,Regional
+Anakapalli,Andhra Pradesh,57.4,59.0,60.3,14.44,Party A
+Kakinada,Andhra Pradesh,63.7,66.6,64.1,16.1,Regional
+Amalapuram,Andhra Pradesh,71.7,76.5,78.2,24.03,Party A
+Rajahmundry,Andhra Pradesh,66.6,67.2,69.5,19.24,Party A
+Narsapuram,Andhra Pradesh,52.6,51.1,53.9,17.94,Party A
+Eluru,Andhra Pradesh,79.4,79.4,80.5,11.81,Party B
+Machilipatnam,Andhra Pradesh,52.4,56.1,60.3,11.97,Regional
+Vijayawada,Andhra Pradesh,74.7,74.5,75.9,18.12,Party A
+Nandyal,Andhra Pradesh,71.9,70.3,75.5,15.93,Party A
+Kurnool,Andhra Pradesh,51.4,55.0,54.3,10.0,Regional
+Anantapur,Andhra Pradesh,59.0,63.9,66.9,13.43,Party C
+Hindupur,Andhra Pradesh,58.6,63.1,58.8,20.25,Party A
+Kadapa,Andhra Pradesh,60.3,60.3,61.8,15.17,Regional
+Nellore,Andhra Pradesh,58.4,60.9,59.8,14.39,Regional
+Tirupati,Andhra Pradesh,68.3,68.8,65.9,9.89,Party A
+Rajampet,Andhra Pradesh,79.6,83.0,80.4,22.66,Party B
+Chittoor,Andhra Pradesh,52.4,54.9,59.3,14.34,Party A
+Guntur,Andhra Pradesh,56.7,55.0,51.7,22.74,Party A
+Narasaraopet,Andhra Pradesh,71.1,71.3,70.4,13.51,Party A
+Bapatla,Andhra Pradesh,77.2,75.7,72.6,23.17,Party A
+Ongole,Andhra Pradesh,79.5,81.9,78.2,10.02,Party A
+Bagalkot,Karnataka,62.1,63.0,59.8,23.62,Party B
+Bijapur,Karnataka,51.2,53.5,57.7,22.29,Party A
+Gulbarga,Karnataka,60.2,56.1,61.4,9.52,Party B
+Raichur,Karnataka,59.7,59.3,63.4,14.2,Regional
+Bidar,Karnataka,77.4,79.7,82.8,19.37,Party A
+Koppal,Karnataka,82.0,82.9,83.2,24.22,Party A
+Bellary,Karnataka,56.8,61.5,66.4,21.66,Party A
+Haveri,Karnataka,61.9,65.4,70.2,20.9,Party A
+Dharwad,Karnataka,50.9,55.2,54.8,15.9,Regional
+Uttara Kannada,Karnataka,63.7,61.7,61.4,20.62,Party A
+Davanagere,Karnataka,56.7,56.6,52.7,11.04,Party A
+Shimoga,Karnataka,61.7,62.2,58.4,16.77,Party B
+Udupi Chikmagalur,Karnataka,77.3,76.2,77.8,20.43,Party B
+Hassan,Karnataka,70.1,69.5,73.2,21.27,Regional
+Dakshina Kannada,Karnataka,69.9,72.1,75.7,10.3,Independent
+Chitradurga,Karnataka,74.6,78.4,80.5,15.32,Party A
+Tumkur,Karnataka,51.7,51.5,56.6,10.35,Party A
+Mandya,Karnataka,70.3,75.4,80.0,22.84,Party B
+Mysore,Karnataka,77.9,77.7,80.0,9.75,Party A
+Chamarajanagar,Karnataka,62.8,62.8,59.6,17.5,Party B
+Bangalore Rural,Karnataka,77.6,80.6,85.6,11.42,Party B
+Bangalore North,Karnataka,59.1,64.8,63.4,21.25,Party A
+Bangalore Central,Karnataka,80.5,84.1,88.0,11.88,Regional
+Ernakulam,Kerala,70.9,67.8,70.2,13.26,Party B
+Bangalore South,Karnataka,80.1,76.0,77.0,11.24,Party A
+North Goa,Goa,73.6,69.8,72.5,12.48,Party B
+South Goa,Goa,69.2,65.3,61.3,16.08,Party B
+Kasaragod,Kerala,49.2,47.2,52.5,17.11,Party A
+Kannur,Kerala,65.0,69.6,69.1,21.82,Party B
+Vadakara,Kerala,68.8,72.1,70.6,16.98,Party A
+Wayanad,Kerala,67.3,64.7,68.5,15.12,Party A
+Kozhikode,Kerala,59.5,61.5,58.7,16.66,Party B
+Malappuram,Kerala,70.2,75.2,78.8,14.41,Party B
+Ponnani,Kerala,77.7,78.3,76.1,22.46,Party A
+Palakkad,Kerala,76.9,81.8,80.5,10.89,Independent
+Alathur,Kerala,65.0,65.3,61.8,14.65,Party A
+Thrissur,Kerala,60.9,59.7,58.1,10.0,Party C
+Chalakudy,Kerala,81.9,81.5,85.0,15.98,Party A
+Idukki,Kerala,57.0,54.6,51.7,23.15,Regional
+Kottayam,Kerala,70.8,75.4,78.9,11.23,Party B
+Alappuzha,Kerala,59.4,58.2,54.3,18.16,Party A
+Mavelikkara,Kerala,64.4,60.4,57.0,20.08,Party A
+Pathanamthitta,Kerala,55.2,56.9,54.2,13.15,Party A
+Kollam,Kerala,52.0,55.2,58.7,12.83,Party A
+Attingal,Kerala,53.7,54.5,54.7,21.66,Party A
+Thiruvananthapuram,Kerala,63.1,62.3,62.6,14.79,Party A
+Thiruvallur,Tamil Nadu,64.8,67.0,64.8,18.67,Party A
+Chennai Central,Tamil Nadu,79.7,84.4,87.7,21.43,Party B
+Sriperumbudur,Tamil Nadu,52.9,57.7,54.1,21.95,Party A
+Chennai North,Tamil Nadu,75.1,77.9,79.0,22.1,Party B
+Kancheepuram,Tamil Nadu,48.6,46.8,45.0,16.2,Independent
+Chennai South,Tamil Nadu,75.8,75.6,78.7,14.25,Party A
+Arakkonam,Tamil Nadu,77.5,79.7,76.8,23.29,Regional
+Vellore,Tamil Nadu,68.7,67.3,63.6,12.79,Regional
+Krishnagiri,Tamil Nadu,58.6,56.8,56.0,11.89,Party B
+Dharmapuri,Tamil Nadu,73.8,72.1,77.1,16.49,Independent
+Tiruvannamalai,Tamil Nadu,63.5,60.6,63.1,10.47,Party C
+Arani,Tamil Nadu,68.2,67.7,69.5,10.0,Party A
+Viluppuram,Tamil Nadu,80.1,78.7,79.2,22.36,Party B
+Kallakurichi,Tamil Nadu,79.8,79.6,83.0,24.02,Regional
+Salem,Tamil Nadu,69.5,74.8,71.1,10.69,Party B
+Namakkal,Tamil Nadu,75.2,75.6,74.7,14.41,Party A
+Erode,Tamil Nadu,77.2,82.6,88.0,17.53,Party B
+Tiruppur,Tamil Nadu,51.8,55.6,51.5,19.16,Party B
+Nilgiris,Tamil Nadu,74.0,76.7,73.8,13.64,Party C
+Coimbatore,Tamil Nadu,70.8,66.4,67.5,21.76,Regional
+Pollachi,Tamil Nadu,67.4,70.4,72.7,12.52,Party B
+Dindigul,Tamil Nadu,48.8,44.6,45.0,22.62,Party A
+Karur,Tamil Nadu,50.5,52.4,57.4,12.68,Party A
+Tiruchirappalli,Tamil Nadu,79.8,83.4,85.2,22.48,Party B
+Perambalur,Tamil Nadu,51.2,54.4,54.4,22.93,Party B
+Cuddalore,Tamil Nadu,56.1,57.6,60.1,9.91,Party B
+Chidambaram,Tamil Nadu,48.7,53.3,51.9,17.28,Party A
+Mayiladuthurai,Tamil Nadu,65.9,61.9,58.4,13.9,Party A
+Nagapattinam,Tamil Nadu,61.8,65.5,63.3,10.83,Party B
+Thanjavur,Tamil Nadu,67.9,68.4,64.6,13.2,Party B
+Sivaganga,Tamil Nadu,50.9,47.8,53.1,19.04,Party C
+Madurai,Tamil Nadu,69.0,65.2,64.1,23.68,Regional
+Theni,Tamil Nadu,50.0,51.9,55.7,16.75,Party C
+Virudhunagar,Tamil Nadu,68.1,66.5,69.3,20.18,Party A
+Ramanathapuram,Tamil Nadu,62.0,60.1,56.3,10.84,Independent
+Thoothukkudi,Tamil Nadu,66.4,66.6,69.2,24.15,Regional
+Tenkasi,Tamil Nadu,79.7,82.2,82.1,11.37,Party A
+Tirunelveli,Tamil Nadu,66.8,65.1,63.5,21.04,Party A
+Kanniyakumari,Tamil Nadu,63.9,60.6,59.5,16.49,Party A
+Puducherry,Puducherry,76.9,80.9,80.5,12.23,Party A
+Chandigarh,Chandigarh,67.0,68.8,66.0,21.24,Party B
+Daman & Diu,Daman & Diu,79.1,76.2,72.2,11.56,Regional
+Dadra and Nagar Haveli,Dadra & Nagar Haveli,67.9,69.5,73.5,22.0,Party B
+Andaman and Nicobar Islands,Andaman & Nicobar,66.8,63.7,66.8,10.57,Party B
+Lakshadweep,Lakshadweep,57.6,57.9,61.7,13.57,Regional
+Baramulla,Jammu & Kashmir,54.5,51.3,46.4,19.24,Regional
+Srinagar,Jammu & Kashmir,57.2,57.5,62.3,22.43,Regional
+Ladakh,Jammu & Kashmir,49.4,46.4,47.3,18.61,Party B
+Udhampur,Jammu & Kashmir,81.5,87.0,88.0,13.73,Party A
+Jammu,Jammu & Kashmir,48.8,46.1,51.1,20.01,Party A
+Chikkodi,Karnataka,55.6,52.7,53.7,23.98,Party B
+Belgaum,Karnataka,51.6,53.3,52.2,22.86,Party C
+Chikkaballapur,Karnataka,58.3,61.6,64.8,23.69,Party A
+Kolar,Karnataka,77.4,73.3,75.1,20.34,Party A
+Rajmahal,Jharkhand,49.3,46.5,47.9,20.22,Party A
+Dumka,Jharkhand,74.9,72.7,77.3,17.94,Party B
+Godda,Jharkhand,50.9,53.0,48.2,17.26,Regional
+Chatra,Jharkhand,81.8,81.4,80.8,17.61,Party A
+Kodarma,Jharkhand,66.5,62.0,60.7,21.67,Party B
+Giridih,Jharkhand,57.5,58.1,57.3,21.82,Party C
+Dhanbad,Jharkhand,64.1,69.5,67.1,18.11,Party A
+Ranchi,Jharkhand,63.0,60.4,56.7,24.13,Regional
+Jamshedpur,Jharkhand,57.2,62.1,65.7,15.53,Regional
+Singhbhum,Jharkhand,80.2,81.9,77.3,13.32,Party C
+Khunti,Jharkhand,62.6,67.1,67.1,18.24,Party A
+Lohardaga,Jharkhand,76.7,82.4,81.8,12.26,Independent
+Palamu,Jharkhand,72.3,71.3,73.1,15.02,Regional
+Hazaribagh,Jharkhand,59.4,64.5,63.5,18.21,Party B
+Anantnag,Jammu & Kashmir,51.2,50.8,52.1,15.29,Party A
+Tripura West,Tripura,78.0,76.0,78.8,19.54,Party B
