@@ -1,44 +1,101 @@
-# India Atlas (V3) — Personal Geographic Database
+# India Atlas (V5) — Interactive Geographic, Demographic & Electoral Atlas
 
-India Atlas is a local, offline-ready geographic database and interactive map for Indian States & UTs (36), Census 2011 Districts (641), and Lok Sabha Parliamentary Constituencies (543), using local SQLite persistence and a lightweight Python Flask server.
+**India Atlas V5** is a local-first, offline-ready interactive mapping platform and relational geographic database for India. It combines official boundary geometry across **States & UTs (36)**, **Districts (733)**, **Lok Sabha Constituencies (543)**, **State Vidhan Sabha Assembly Seats (4,123)**, and a **Physical Geography Atlas** (`India Geo`) with an integrated SQLite data studio (`Database`) and publication-grade PNG poster export.
 
-## Quick Start (One-Click)
+---
 
+## Why India Atlas? (Use Cases)
+
+- **Data Journalism & Social Media Infographics**: Turn Census, NFHS, economic, or election spreadsheets into clean, high-resolution (`2160 × 2245 px`) white-background `A1–P15` Instagram-ready maps using **Poster Mode**, complete with borderless custom titles, color bars, editable hero statistics, and source citations.
+- **Public Policy, Health & Census Analysis**: Explore multi-year timelines (1951–present, financial years, NFHS-5/NFHS-6 rounds), toggle **Total / Urban / Rural** sector splits, compare `Absolute Change` / `Growth %` / `Rank`, and inspect median, average, highest, and lowest district distributions.
+- **Electoral & Political Research**: Analyze Lok Sabha (including pre-2008 & modern delimitation) and Vidhan Sabha results with interactive parliamentary hemicycle charts, party performance tables, regional filters, and historical hover insights (streaks, close contests, regained seats).
+- **Physical Geography & Education**: Explore Indian mountain ranges, major peaks, cross-border river courses, deserts, national parks, landmark highways, and capitals on a clean shaded-relief canvas with progressive zoom detail.
+
+---
+
+## Key Features & Map Views
+
+### 1. `India Geo` — Physical Geography Atlas
+- Multi-layer vector & shaded-relief cartography covering **Mountain Ranges & Routes**, **Peaks (36)**, **Major Rivers & Tributaries (38)**, **Deserts (4)**, **National Parks (25)**, **Landmark Highways (9)**, and **National / State / UT Capitals (37)** over subtle district boundaries.
+- Zoom-tiered detail (National → Regional → Local) and feature-focused hover tooltips.
+
+### 2. `India Map` — States & Union Territories (36)
+- Choropleth fills and proportional **Bubble** visualizations with dark/light theme support and customizable color palettes.
+- **Indicator-driven filters**: Year/period dropdown updates dynamically per selected indicator, with smart manual year retention across compatible indicators.
+- **Total / Urban / Rural** breakdown tabs when multi-sector datasets are uploaded.
+- **Timeline Playback** (`0.5×`, `1×`, `2×`) across historical periods and click-to-drill into a state's districts.
+
+### 3. `Districts` — Survey of India Districts (733)
+- National and state-filtered district choropleth/bubble mapping.
+- Summary KPI cards (**Median**, **Highest**, **Lowest**, **District Average**, IQR & previous-round comparisons) in the Details panel.
+
+### 4. `Constituencies` — Lok Sabha Parliamentary Seats (543)
+- Interactive 180° parliamentary hemicycle chart (Party & Alliance modes) and sortable party performance table.
+- Context-aware hover tooltip that adapts dynamically to the selected map indicator (`Winning Party`, `Voter Turnout`, `Victory Margin`, `NOTA`, `Electors`, etc.) alongside a priority-ordered historical insight engine.
+
+### 5. `Assembly` — Vidhan Sabha Elections (4,123 Seats)
+- All-India latest-cycle view and individual state assembly maps across election timelines, with region filters and state-level voter turnout aggregation.
+
+### 6. Tools & Export
+- **Geo-Locked Coordinate Grid** (`Settings → Geographical grid`): Leaflet-projected `2° × 2°` lat/lon grid (with `1°` and `0.5°` subdivisions on zoom-in), permanent `A1–P16` reference cell codes, and a live cursor coordinate pill (`Lat, Lon · Grid Cell`).
+- **Poster Mode & Instagram PNG Export** (`India Map` & `Districts` → `Poster` button before `Fill | Bubbles`):
+  - Displays three borderless, text-only map overlays anchored to geographic coordinates (`I3–N4` Indicator + Low-to-High color bar, `J12–L14` Hero Metric, and `A15–E15` Source row).
+  - Drag to reposition anywhere, drag edges/corners to resize, click **`Edit`** to hide/show any block, adjust font size (`55%–220%`), switch alignment (`Left | Center | Right`), choose Hero presets (`Auto`, `Total`, `Average`, `Median`, `Highest`, `Lowest`, `National`, `Custom`), or edit any text.
+  - Click **`PNG`** to export a crisp **`2160 × 2245 px`** white-background image cropped to `A1–P15` (`66°E–98°E`, `8°N–38°N`) containing only the map, `.label-pill` data badges matching live map typography, and your active poster text blocks.
+
+---
+
+## Architecture & Project Layout
+
+India Atlas runs as a local Python/Flask application serving bundled vanilla JS/HTML/CSS assets and persisting uploaded datasets to a local SQLite database:
+
+```text
+India Atlas V5/
+├── index.html               # App shell, navigation tabs, toolbar & modals
+├── styles.css               # Dark/light theme tokens, map pills, panels & poster UI
+├── app.js                   # Leaflet rendering, hit-testing, tooltips, charts & PNG export
+├── db_ui.js                 # File-wise Database manager & multi-step import wizard UI
+├── server.py                # Local Flask server & REST API (default: 127.0.0.1:8768)
+├── atlas_db.py              # SQLite schema, location matching & state/district aliases
+├── atlas_importer.py        # Smart CSV/Excel parser, cleaning & transactional importer
+├── data/                    # Bundled GeoJSON/JS boundaries & physical atlas layers
+├── vendor/leaflet/          # Offline Leaflet library & CSS
+├── templates/               # Downloadable CSV upload templates for every geo level
+├── samples/                 # Sample CSV files (states, districts, constituencies)
+├── database/                # Local SQLite DB & safety backups (gitignored; stays local)
+├── Open India Atlas.bat     # One-click Windows launcher
+└── Start India Atlas.ps1    # PowerShell startup & dependency/health check helper
+```
+
+> **Note on Privacy & Git**: `database/` (`india_atlas.db` and `safety_backups/`) is listed in `.gitignore` so your uploaded datasets stay strictly local on your machine while code and map boundaries stay versioned cleanly in Git.
+
+---
+
+## Quick Start
+
+### One-Click (Windows)
 Double-click **`Open India Atlas.bat`** (or run `Start India Atlas.ps1`).
+It verifies Python 3, installs `Flask` and `openpyxl` from `requirements.txt` if needed, starts the server on `http://127.0.0.1:8768`, and opens `http://127.0.0.1:8768/index.html`.
 
-- Automatically checks Python 3, installs minimal dependencies (`Flask`, `openpyxl`) from `requirements.txt` if missing, starts the local server bound to `127.0.0.1:8766`, and opens `http://127.0.0.1:8766/index.html`.
-- No cloud service, Docker, or external database server is needed; everything runs offline on your machine.
-
-Manual startup:
-
+### Manual Startup
 ```powershell
 python -m pip install -r requirements.txt
 python server.py
 ```
+Then open `http://127.0.0.1:8768/index.html` in your browser (override port with `INDIA_ATLAS_PORT` if needed).
 
-Then open `http://127.0.0.1:8766/index.html`.
+---
 
-## Database Storage (`database/india_atlas.db`)
+## Uploading Data (`Database` Tab)
 
-All uploaded datasets are stored in a relational SQLite database at `database/india_atlas.db` (outside the public static assets):
+Open **`Database` → `Upload Data`** to import `.csv` or `.xlsx` files (templates are available in `templates/`):
+- **States**: `states.csv`, `states_urban_rural.csv`
+- **Districts**: `districts.csv`
+- **Constituencies (Lok Sabha)**: `constituencies.csv`, `constituencies_election.csv`
+- **Assembly (Vidhan Sabha)**: `assembly.csv`, `assembly_election.csv`
 
-- **`locations` & `location_aliases`**: Official States/UTs, Districts, Lok Sabha Constituencies, plus an `India` national reference entry and spelling aliases (e.g. Odisha/Orissa, Delhi/NCT of Delhi).
-- **`categories`**: Subject organization (Demographics, Economy, Education, Health & Nutrition, Geography, Politics, Agriculture, Infrastructure, Environment, Society, History, Other, plus custom categories).
-- **`indicators`**: Indicator metadata, category, geography level, data type (`numeric`, `categorical`, `descriptive`, `historical`), unit, source, and map color settings.
-- **`observations`**: Time-series and static indicator values keyed uniquely by `(location_id, indicator_id, period_label)` with `period_sort` for chronological timeline ordering (calendar years, FY rounds, NFHS survey rounds, or `Static`).
-- **`historical_records`**: Multi-tenure records with start and end dates (such as Chief Ministers or Governors), allowing multiple records per location with blank end dates for ongoing tenures.
-- **`imports` & `indicator_column_mappings`**: Import history and remembered column mappings.
+The importer (`atlas_importer.py`) supports wide multi-year tables, long-format indicator/value tables, Urban/Rural/Total sector columns, explicit `Unit` and `Source` columns, NFHS survey rounds, historical date-range tables, and candidate-level election sheets. Indian number formatting (`1,21,01,93,422`), percentages, currency symbols, and missing markers (`NA`, `—`, blank) are normalized automatically, with interactive mapping for unmatched place names and duplicate/conflict resolution.
 
-## Supported CSV & Excel (`.xlsx`) Uploads
-
-Open the **`Database`** tab and click **`Upload Data`**:
-
-1. **Step 1 — Upload**: Drag and drop or browse `.csv` or `.xlsx` files. For multi-sheet Excel workbooks, choose one or more worksheets. Downloadable CSV templates are included in `templates/`.
-2. **Step 2 — Review**: Auto-detects Formats A–G (year-only timelines like `1951..2024`, multi-indicator single-year tables, multi-year columns like `Population 2011`, long-format tables, survey rounds like `NFHS-4` / `NFHS-5`, static descriptive columns, and start/end date historical tables). Cleans Indian comma numbers (`8,18,97,000`), percentages (`66.1%`), currency (`₹1,25,000`), zeros, negatives, and missing markers (`NA`, `—`, blank). Map any unmatched or ambiguous place names via dropdown.
-3. **Step 3 — Confirm & Save**: Review matched location counts, duplicate skips, and conflicting values (`Keep existing`, `Update`, or `Review individually`) before saving transactionally.
-
-## Backup, Restore & Browser Migration
-
-- **Backup**: Click **`Backup`** in the `Database` tab to download a consistent SQLite snapshot (`India_Atlas_Backup_YYYY-MM-DD.db`).
-- **Restore**: Click **`Restore`** to validate a `.db` backup before replacing the database. A pre-restore safety backup is automatically saved in `database/safety_backups/`.
-- **Migrate Browser Data**: Click **`Migrate Legacy Data`** to safely import older `localStorage` datasets (including combining year-only datasets like `1951`, `1961`, `1971`, `2024` into a single `Population` indicator, plus JSON export/paste support for data saved on port `8765`).
+### Database Management, Backup & Restore
+- **File-wise Management**: View, inspect, or safely delete individual uploaded files in the **`Database`** tab without disturbing unrelated datasets.
+- **Backup & Restore**: Export a snapshot `.db` file anytime; restoring automatically saves a pre-restore copy inside `database/safety_backups/`.

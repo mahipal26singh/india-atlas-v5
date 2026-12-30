@@ -619,6 +619,23 @@
     showCodes: false,
     showNumbers: true,
     showGrid: false,
+    posterMode: false,
+    posterHeroMetric: 'auto',
+    posterCustomIndTitle: '',
+    posterCustomLabel: '',
+    posterCustomValue: '',
+    posterCustomSubtitle: '',
+    posterCustomSource: '',
+    posterVisible: { indicator: true, hero: true, source: true },
+    posterFontScale: { indicator: 1, hero: 1, source: 1 },
+    posterAlign: { indicator: 'left', hero: 'left', source: 'left' },
+    posterEditorBlock: 'hero',
+    posterEditorOpen: false,
+    posterBounds: {
+      indicator: { west: 82, east: 94, north: 34, south: 30 }, // default I3..N4
+      hero: { west: 84, east: 90, north: 16, south: 10 },      // default J12..L14
+      source: { west: 66, east: 76, north: 10, south: 8 }      // default A15..E15
+    },
     stateFilter: '',
     regionFilter: '',
     indicatorsByMode: {
@@ -1581,17 +1598,27 @@
     map.on('zoomanim', () => {
       const ov = $('grid-overlay');
       if (ov && state.showGrid) ov.style.opacity = '0';
+      const pov = $('poster-overlay-layer');
+      if (pov && state.posterMode) pov.style.opacity = '0';
     });
 
     map.on('move zoom', () => {
-      if (!state.showGrid || state.view === 'database') return;
-      if (geoGridLayer && map.hasLayer(geoGridLayer) && !geoGridLayer._ensureCoversViewport()) {
-        geoGridLayer._reset();
+      if (state.view === 'database') return;
+      if (state.showGrid) {
+        if (geoGridLayer && map.hasLayer(geoGridLayer) && !geoGridLayer._ensureCoversViewport()) {
+          geoGridLayer._reset();
+        }
+        if (!state._gridMoveRaf) {
+          state._gridMoveRaf = requestAnimationFrame(() => {
+            state._gridMoveRaf = null;
+            if (state.showGrid && !map._animatingZoom) renderGridAxisOverlay();
+          });
+        }
       }
-      if (!state._gridMoveRaf) {
-        state._gridMoveRaf = requestAnimationFrame(() => {
-          state._gridMoveRaf = null;
-          if (state.showGrid && !map._animatingZoom) renderGridAxisOverlay();
+      if (state.posterMode && !state._posterMoveRaf) {
+        state._posterMoveRaf = requestAnimationFrame(() => {
+          state._posterMoveRaf = null;
+          if (state.posterMode && !map._animatingZoom) positionPosterCards();
         });
       }
     });
@@ -1605,6 +1632,11 @@
           state._lastGeoZoomTier = nextTier;
           renderPhysicalLayers();
         }
+      }
+      if (state.posterMode) {
+        const pov = $('poster-overlay-layer');
+        if (pov) pov.style.opacity = '';
+        positionPosterCards();
       }
       updateMapLabels();
       if (state.showGrid) {
@@ -1688,6 +1720,7 @@
     window.addEventListener('resize', () => {
       if (map) map.invalidateSize();
       if (state.showGrid) renderGridOverlay();
+      if (state.posterMode) positionPosterCards();
       updateMapLabels();
     });
   }
@@ -5080,6 +5113,7 @@
 
     syncMapControlsUI(mode, activeDs, renderFeatures.length, viewCtx, bubblesAllowed, effectiveVizMode);
     renderLegend(activeDs, viewCtx);
+    renderPosterOverlay(mode, activeDs, viewCtx, features);
     updateMapLabels();
     updateHoverCardIfActive();
     renderDetailsDropdown();
@@ -5719,7 +5753,7 @@
     const stageEl = $('map-stage');
     if (stageEl) {
       const stageRect = stageEl.getBoundingClientRect();
-      ['map-legend', 'timeline-bar', 'map-drill-bar', 'details-dropdown'].forEach((id) => {
+      ['map-legend', 'timeline-bar', 'map-drill-bar', 'details-dropdown', 'poster-indicator-card', 'poster-hero-card', 'poster-source-card'].forEach((id) => {
         const el = $(id);
         if (el && !el.classList.contains('hidden')) {
           const r = el.getBoundingClientRect();
@@ -6255,6 +6289,26 @@
       } else {
         statusText.textContent = 'India States & UTs (36) · Hover for details, click to pin';
       }
+    }
+
+    // Poster / Instagram overlay toggle & PNG download (States & Districts only)
+    const posterWrap = $('poster-tools-wrap');
+    const posterBtn = $('poster-overlay-btn');
+    const posterCustBtn = $('poster-customize-btn');
+    const posterDlBtn = $('poster-download-btn');
+    const isPosterEligible = (mode === 'states' || mode === 'districts') && Boolean(activeDs && viewCtx);
+    if (posterWrap) posterWrap.classList.toggle('hidden', !isPosterEligible);
+    if (posterBtn) {
+      const isActive = isPosterEligible && Boolean(state.posterMode);
+      posterBtn.classList.toggle('active', isActive);
+      posterBtn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+    if (posterCustBtn) {
+      posterCustBtn.classList.toggle('hidden', !(isPosterEligible && state.posterMode));
+      posterCustBtn.classList.toggle('active', Boolean(state.posterEditorOpen));
+    }
+    if (posterDlBtn) {
+      posterDlBtn.classList.toggle('hidden', !(isPosterEligible && state.posterMode));
     }
 
     // Fill / Bubbles segmented buttons
@@ -11879,6 +11933,1079 @@
     a.click();
   }
 
+  // ---------- Poster Cards (I3–N4 & J12–L14) + A1–P15 Instagram PNG Export ----------
+  function isPosterEligibleView() {
+    const mode = currentGeoMode();
+    return state.view !== 'database' && (mode === 'states' || mode === 'districts');
+  }
+
+  function buildPosterIndicatorData(activeDs, viewCtx) {
+    if (!activeDs || !viewCtx) return null;
+    const v = viewCtx.view;
+    const cleanName = indDisplayName(activeDs);
+    const p = activeDs.year || '';
+    const dupP = !p || p === 'Static' || cleanName.toLowerCase().includes(p.toLowerCase());
+    let title = cleanName;
+    if (v === 'abs_change' || v === 'pct_change') {
+      const cmp = viewCtx.compare;
+      const suffix = v === 'pct_change' ? '% Change' : 'Change';
+      title = `${cleanName} ${suffix}${cmp ? ` (${cmp.from}–${cmp.to})` : ''}`;
+    } else if (v === 'rank') {
+      title = `${cleanName} Rank${dupP ? '' : ` (${p})`}`;
+    } else {
+      title = dupP ? cleanName : `${cleanName} (${p})`;
+    }
+    const autoTitle = title;
+    const customInd = cleanStr(state.posterCustomIndTitle);
+    if (customInd) title = customInd;
+
+    if (viewCtx.type === 'categorical') {
+      return {
+        type: 'categorical',
+        autoTitle,
+        title,
+        categories: (viewCtx.categories || []).slice(0, 6).map((c) => ({
+          label: c.label,
+          color: (viewCtx.categoryColors && viewCtx.categoryColors[c.label]) || '#14b8a6'
+        }))
+      };
+    }
+
+    const stops = getSchemeStops(activeDs, v);
+    if (viewCtx.type === 'rank') {
+      const maxR = Math.max(1, viewCtx.maxRank || 1);
+      const revStops = stops.slice().reverse();
+      return {
+        type: 'rank',
+        autoTitle,
+        title,
+        stops: revStops,
+        minLabel: `#${maxR}`,
+        maxLabel: '#1',
+        unitNote: 'Low → High'
+      };
+    }
+
+    const sMin = viewCtx.scaleMin != null ? viewCtx.scaleMin : viewCtx.min;
+    const sMax = viewCtx.scaleMax != null ? viewCtx.scaleMax : viewCtx.max;
+    const minLabel = formatDatasetValue(sMin, activeDs, true, v);
+    const maxLabel = formatDatasetValue(sMax, activeDs, true, v);
+    const unitNote = viewCtx.type === 'diverging'
+      ? (v === 'pct_change' ? '% change' : (activeDs.unit === '%' ? 'pp diff' : (activeDs.unit || 'Diff')))
+      : (activeDs.unit || '');
+    return {
+      type: 'ramp',
+      autoTitle,
+      title,
+      stops,
+      minLabel,
+      maxLabel,
+      unitNote
+    };
+  }
+
+  function buildPosterHeroData(activeDs, viewCtx, mode, features) {
+    if (!activeDs || !viewCtx) return null;
+    const v = viewCtx.view;
+    const dispView = v === 'rank' ? 'value' : v;
+    const rows = [];
+    (features || []).forEach((f) => {
+      const rec = resolvedFeatureData(viewCtx, mode, f);
+      if (!rec || rec.value == null || rec.value === '') return;
+      const valNum = v === 'rank' ? Number(rec.rawValue) : Number(rec.value);
+      if (!Number.isFinite(valNum)) return;
+      rows.push({
+        name: featureName(mode, f),
+        state: mode === 'districts' ? featureParentState(mode, f) : '',
+        val: valNum
+      });
+    });
+    rows.sort((a, b) => a.val - b.val);
+
+    const nums = rows.map((r) => r.val);
+    const hasRows = nums.length > 0;
+    const sumVal = hasRows ? nums.reduce((s, x) => s + x, 0) : null;
+    const avgVal = hasRows ? (sumVal / nums.length) : null;
+    const medVal = hasRows ? sortedQuantile(nums, 0.5) : null;
+    const lowRow = hasRows ? rows[0] : null;
+    const highRow = hasRows ? rows[rows.length - 1] : null;
+
+    const pMeta = activeDs.activePeriodMeta;
+    const natVal = (v === 'value' && mode === 'states' && pMeta && pMeta.national_value != null && Number.isFinite(Number(pMeta.national_value)))
+      ? Number(pMeta.national_value)
+      : null;
+
+    const scopeLabel = (mode === 'districts' && (state.drilledState || state.stateFilter))
+      ? (state.drilledState || state.stateFilter)
+      : 'India';
+    const regionWord = mode === 'states' ? 'states/UTs' : 'districts';
+    const covSub = `${viewCtx.matched}/${viewCtx.total} ${regionWord}`;
+
+    let reqMode = state.posterHeroMetric || 'auto';
+    if (reqMode === 'national' && natVal == null) reqMode = 'auto';
+    if (reqMode === 'auto') {
+      if (natVal != null) reqMode = 'national';
+      else if (v === 'value' && isSummableIndicator(activeDs)) reqMode = 'total';
+      else reqMode = mode === 'districts' ? 'median' : 'average';
+    }
+
+    let autoLabel = '';
+    let autoValue = '—';
+    let autoSub = covSub;
+
+    if (reqMode === 'national' && natVal != null) {
+      autoLabel = 'National Figure';
+      autoValue = formatDatasetValue(natVal, activeDs, true, 'value');
+      autoSub = covSub;
+    } else if (reqMode === 'total') {
+      autoLabel = scopeLabel === 'India' ? 'India Total' : `${scopeLabel} Total`;
+      autoValue = sumVal != null ? formatDatasetValue(sumVal, activeDs, true, dispView) : '—';
+      autoSub = covSub;
+    } else if (reqMode === 'average') {
+      autoLabel = mode === 'states' ? 'State Average' : 'District Average';
+      autoValue = avgVal != null ? formatDatasetValue(avgVal, activeDs, true, dispView) : '—';
+      autoSub = covSub;
+    } else if (reqMode === 'median') {
+      autoLabel = mode === 'states' ? 'State Median' : 'District Median';
+      autoValue = medVal != null ? formatDatasetValue(medVal, activeDs, true, dispView) : '—';
+      autoSub = covSub;
+    } else if (reqMode === 'highest') {
+      autoLabel = mode === 'states' ? 'Highest State' : 'Highest District';
+      autoValue = highRow ? formatDatasetValue(highRow.val, activeDs, true, dispView) : '—';
+      autoSub = highRow ? (highRow.state && !state.drilledState && !state.stateFilter ? `${highRow.name}, ${highRow.state}` : highRow.name) : covSub;
+    } else if (reqMode === 'lowest') {
+      autoLabel = mode === 'states' ? 'Lowest State' : 'Lowest District';
+      autoValue = lowRow ? formatDatasetValue(lowRow.val, activeDs, true, dispView) : '—';
+      autoSub = lowRow ? (lowRow.state && !state.drilledState && !state.stateFilter ? `${lowRow.name}, ${lowRow.state}` : lowRow.name) : covSub;
+    } else if (reqMode === 'custom') {
+      autoLabel = 'Highlight';
+      autoValue = cleanStr(state.posterCustomValue) || (avgVal != null ? formatDatasetValue(avgVal, activeDs, true, dispView) : '—');
+      autoSub = covSub;
+    }
+
+    const customLbl = cleanStr(state.posterCustomLabel);
+    const customVal = cleanStr(state.posterCustomValue);
+    const customSub = cleanStr(state.posterCustomSubtitle);
+    return {
+      resolvedMode: reqMode,
+      hasNational: natVal != null,
+      autoValue,
+      label: customLbl || autoLabel,
+      value: customVal || autoValue,
+      subtitle: customSub || autoSub
+    };
+  }
+
+  function buildPosterSourceData(activeDs) {
+    if (!activeDs) return '';
+    const customSrc = cleanStr(state.posterCustomSource);
+    if (customSrc) return customSrc;
+    const pMeta = activeDs.activePeriodMeta;
+    const rawSrc = cleanStr((pMeta && pMeta.source) || activeDs.defaultSource || '');
+    if (!rawSrc) return 'Source: India Atlas Database';
+    return /^source\s*:/i.test(rawSrc) ? rawSrc : `Source: ${rawSrc}`;
+  }
+
+  function resetPosterBounds() {
+    state.posterBounds = {
+      indicator: { west: 82, east: 94, north: 34, south: 30 },
+      hero: { west: 84, east: 90, north: 16, south: 10 },
+      source: { west: 66, east: 76, north: 10, south: 8 }
+    };
+  }
+
+  function positionPosterCards() {
+    const layer = $('poster-overlay-layer');
+    const indCard = $('poster-indicator-card');
+    const heroCard = $('poster-hero-card');
+    const srcCard = $('poster-source-card');
+    if (!layer || !indCard || !heroCard || !map || !state.posterMode || !isPosterEligibleView()) return;
+    if (layer.classList.contains('hidden')) return;
+
+    const stageRect = layer.getBoundingClientRect();
+    if (stageRect.width <= 0 || stageRect.height <= 0) return;
+
+    const vis = state.posterVisible || { indicator: true, hero: true, source: true };
+    const fScale = state.posterFontScale || { indicator: 1, hero: 1, source: 1 };
+    const alignMap = state.posterAlign || { indicator: 'left', hero: 'left', source: 'left' };
+
+    const bInd = (state.posterBounds && state.posterBounds.indicator) || { west: 82, east: 94, north: 34, south: 30 };
+    const indTL = map.latLngToContainerPoint([bInd.north, bInd.west]);
+    const indBR = map.latLngToContainerPoint([bInd.south, bInd.east]);
+    const indW = Math.max(96, indBR.x - indTL.x);
+    const indH = Math.max(46, indBR.y - indTL.y);
+    const indScale = Math.max(0.65, Math.min(3.5, Math.min(indW / 245, indH / 72))) * (Number(fScale.indicator) || 1);
+    indCard.classList.toggle('hidden', !vis.indicator);
+    indCard.dataset.align = alignMap.indicator || 'left';
+    indCard.style.left = `${indTL.x.toFixed(1)}px`;
+    indCard.style.top = `${indTL.y.toFixed(1)}px`;
+    indCard.style.width = `${indW.toFixed(1)}px`;
+    indCard.style.height = `${indH.toFixed(1)}px`;
+    indCard.style.setProperty('--ind-scale', indScale.toFixed(3));
+
+    const bHero = (state.posterBounds && state.posterBounds.hero) || { west: 84, east: 90, north: 16, south: 10 };
+    const heroTL = map.latLngToContainerPoint([bHero.north, bHero.west]);
+    const heroBR = map.latLngToContainerPoint([bHero.south, bHero.east]);
+    const heroW = Math.max(88, heroBR.x - heroTL.x);
+    const heroH = Math.max(54, heroBR.y - heroTL.y);
+    const heroScale = Math.max(0.6, Math.min(4.0, Math.min(heroW / 140, heroH / 92))) * (Number(fScale.hero) || 1);
+    heroCard.classList.toggle('hidden', !vis.hero);
+    heroCard.dataset.align = alignMap.hero || 'left';
+    heroCard.style.left = `${heroTL.x.toFixed(1)}px`;
+    heroCard.style.top = `${heroTL.y.toFixed(1)}px`;
+    heroCard.style.width = `${heroW.toFixed(1)}px`;
+    heroCard.style.height = `${heroH.toFixed(1)}px`;
+    heroCard.style.setProperty('--hero-scale', heroScale.toFixed(3));
+
+    if (srcCard) {
+      const bSrc = (state.posterBounds && state.posterBounds.source) || { west: 66, east: 76, north: 10, south: 8 };
+      const srcTL = map.latLngToContainerPoint([bSrc.north, bSrc.west]);
+      const srcBR = map.latLngToContainerPoint([bSrc.south, bSrc.east]);
+      const srcW = Math.max(120, srcBR.x - srcTL.x);
+      const srcH = Math.max(24, srcBR.y - srcTL.y);
+      const srcScale = Math.max(0.7, Math.min(3.0, Math.min(srcW / 200, srcH / 32))) * (Number(fScale.source) || 1);
+      srcCard.classList.toggle('hidden', !vis.source);
+      srcCard.dataset.align = alignMap.source || 'left';
+      srcCard.style.left = `${srcTL.x.toFixed(1)}px`;
+      srcCard.style.top = `${srcTL.y.toFixed(1)}px`;
+      srcCard.style.width = `${srcW.toFixed(1)}px`;
+      srcCard.style.height = `${srcH.toFixed(1)}px`;
+      srcCard.style.setProperty('--src-scale', srcScale.toFixed(3));
+    }
+
+    const ed = $('poster-hero-editor');
+    if (ed && !ed.classList.contains('hidden')) {
+      const edW = 286;
+      const edH = ed.offsetHeight || 390;
+      const tlEl = $('timeline-bar');
+      let maxBottom = stageRect.height - 12;
+      if (tlEl && !tlEl.classList.contains('hidden')) {
+        const tlR = tlEl.getBoundingClientRect();
+        if (tlR.width > 0) maxBottom = Math.min(maxBottom, (tlR.top - stageRect.top) - 10);
+      }
+      const anchorTL = vis.hero ? heroTL : { x: stageRect.width - 310, y: 18 };
+      const anchorW = vis.hero ? heroW : 0;
+      let edLeft = anchorTL.x - edW - 10;
+      if (edLeft < 12) edLeft = Math.min(stageRect.width - edW - 12, anchorTL.x + anchorW + 10);
+      let edTop = Math.max(12, Math.min(maxBottom - edH, anchorTL.y));
+      ed.style.left = `${edLeft.toFixed(1)}px`;
+      ed.style.top = `${edTop.toFixed(1)}px`;
+    }
+  }
+
+  function bindPosterBoxInteractions(cardEl, key) {
+    if (!cardEl || cardEl.dataset.posterBound === '1') return;
+    cardEl.dataset.posterBound = '1';
+
+    const stopProp = (e) => e.stopPropagation();
+    cardEl.addEventListener('dblclick', stopProp);
+    cardEl.addEventListener('wheel', stopProp, { passive: true });
+
+    cardEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('.poster-hero-edit-btn')) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (!map || !state.posterBounds || !state.posterBounds[key]) return;
+
+      const handleEl = e.target && e.target.closest ? e.target.closest('[data-resize-dir]') : null;
+      const dir = handleEl ? handleEl.dataset.resizeDir : 'move';
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const b = state.posterBounds[key];
+      const origTL = map.latLngToContainerPoint([b.north, b.west]);
+      const origBR = map.latLngToContainerPoint([b.south, b.east]);
+      const origW = Math.max(88, origBR.x - origTL.x);
+      const origH = Math.max(46, origBR.y - origTL.y);
+      const minW = key === 'indicator' ? 110 : (key === 'source' ? 120 : 88);
+      const minH = key === 'indicator' ? 48 : (key === 'source' ? 24 : 54);
+
+      cardEl.classList.add('is-interacting');
+      if (map.dragging && map.dragging.enabled()) map.dragging.disable();
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        let x1 = origTL.x;
+        let y1 = origTL.y;
+        let x2 = origTL.x + origW;
+        let y2 = origTL.y + origH;
+
+        if (dir === 'move') {
+          x1 += dx;
+          x2 += dx;
+          y1 += dy;
+          y2 += dy;
+        } else {
+          if (dir.includes('e')) x2 = Math.max(x1 + minW, x2 + dx);
+          if (dir.includes('s')) y2 = Math.max(y1 + minH, y2 + dy);
+          if (dir.includes('w')) x1 = Math.min(x2 - minW, x1 + dx);
+          if (dir.includes('n')) y1 = Math.min(y2 - minH, y1 + dy);
+        }
+
+        const nw = map.containerPointToLatLng([x1, y1]);
+        const se = map.containerPointToLatLng([x2, y2]);
+        state.posterBounds[key] = {
+          west: nw.lng,
+          east: se.lng,
+          north: nw.lat,
+          south: se.lat
+        };
+        positionPosterCards();
+      };
+
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        cardEl.classList.remove('is-interacting');
+        if (map.dragging && !map.dragging.enabled()) map.dragging.enable();
+        updateMapLabels();
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+  }
+
+  function setPosterEditorOpen(open, focusField = '', targetBlock = '') {
+    state.posterEditorOpen = Boolean(open);
+    if (targetBlock) state.posterEditorBlock = targetBlock;
+    const activeBlock = state.posterEditorBlock || 'hero';
+    const ed = $('poster-hero-editor');
+    const indCard = $('poster-indicator-card');
+    const heroCard = $('poster-hero-card');
+    const srcCard = $('poster-source-card');
+    const custBtn = $('poster-customize-btn');
+    if (indCard) indCard.classList.toggle('is-editing', state.posterEditorOpen && activeBlock === 'indicator');
+    if (heroCard) heroCard.classList.toggle('is-editing', state.posterEditorOpen && activeBlock === 'hero');
+    if (srcCard) srcCard.classList.toggle('is-editing', state.posterEditorOpen && activeBlock === 'source');
+    if (custBtn) custBtn.classList.toggle('active', state.posterEditorOpen);
+    if (!ed) return;
+    ed.classList.toggle('hidden', !state.posterEditorOpen);
+    if (state.posterEditorOpen) {
+      const ctx = getVisibleMapContext();
+      const mode = ctx.mode;
+      const activeDs = resolveFallbackIndicator(mode);
+      const viewCtx = state.activeViewResult;
+      const indData = buildPosterIndicatorData(activeDs, viewCtx);
+      const heroData = buildPosterHeroData(activeDs, viewCtx, mode, ctx.features);
+      const curPreset = state.posterHeroMetric || 'auto';
+      const vis = state.posterVisible || { indicator: true, hero: true, source: true };
+      const fScale = state.posterFontScale || { indicator: 1, hero: 1, source: 1 };
+      const alignMap = state.posterAlign || { indicator: 'left', hero: 'left', source: 'left' };
+
+      if ($('poster-vis-indicator')) $('poster-vis-indicator').checked = vis.indicator !== false;
+      if ($('poster-vis-hero')) $('poster-vis-hero').checked = vis.hero !== false;
+      if ($('poster-vis-source')) $('poster-vis-source').checked = vis.source !== false;
+
+      ed.querySelectorAll('[data-ed-block]').forEach((tabBtn) => {
+        tabBtn.classList.toggle('active', tabBtn.dataset.edBlock === activeBlock);
+      });
+      ['indicator', 'hero', 'source'].forEach((k) => {
+        const pane = $(`poster-pane-${k}`);
+        if (pane) pane.classList.toggle('hidden', k !== activeBlock);
+      });
+
+      const pct = Math.round((Number(fScale[activeBlock]) || 1) * 100);
+      if ($('poster-ed-fontsize')) $('poster-ed-fontsize').value = String(pct);
+      if ($('poster-ed-fontsize-val')) $('poster-ed-fontsize-val').textContent = `${pct}%`;
+
+      const curAlign = alignMap[activeBlock] || 'left';
+      ed.querySelectorAll('[data-ed-align]').forEach((aBtn) => {
+        aBtn.classList.toggle('active', aBtn.dataset.edAlign === curAlign);
+      });
+
+      ed.querySelectorAll('[data-hero-mode]').forEach((btn) => {
+        const bm = btn.dataset.heroMode;
+        btn.classList.toggle('active', bm === curPreset);
+        if (bm === 'national') btn.disabled = !(heroData && heroData.hasNational);
+      });
+      if ($('poster-ed-ind-title')) {
+        $('poster-ed-ind-title').value = state.posterCustomIndTitle || '';
+        $('poster-ed-ind-title').placeholder = indData && indData.autoTitle ? `Auto (${indData.autoTitle})` : 'Auto indicator title';
+      }
+      if ($('poster-ed-label')) $('poster-ed-label').value = state.posterCustomLabel || '';
+      if ($('poster-ed-val')) {
+        $('poster-ed-val').value = state.posterCustomValue || '';
+        $('poster-ed-val').placeholder = heroData && heroData.autoValue ? `Auto (${heroData.autoValue})` : 'e.g. 142.8 Cr';
+      }
+      if ($('poster-ed-sub')) $('poster-ed-sub').value = state.posterCustomSubtitle || '';
+      if ($('poster-ed-source')) $('poster-ed-source').value = state.posterCustomSource || '';
+      if ($('poster-ed-val-wrap')) $('poster-ed-val-wrap').classList.remove('hidden');
+      positionPosterCards();
+      if (focusField && $(focusField)) {
+        setTimeout(() => {
+          const inp = $(focusField);
+          if (inp) { inp.focus(); inp.select(); }
+        }, 15);
+      }
+    }
+  }
+
+  function renderPosterOverlay(modeArg, activeDsArg, viewCtxArg, featuresArg) {
+    const layer = $('poster-overlay-layer');
+    const indCard = $('poster-indicator-card');
+    const heroCard = $('poster-hero-card');
+    const srcCard = $('poster-source-card');
+    if (!layer || !indCard || !heroCard) return;
+
+    const ctx = getVisibleMapContext();
+    const mode = modeArg || ctx.mode;
+    const activeDs = activeDsArg || (mode === 'geo' ? null : resolveFallbackIndicator(mode));
+    const viewCtx = viewCtxArg || state.activeViewResult;
+    const features = featuresArg || ctx.features;
+
+    const canShow = Boolean(
+      state.posterMode &&
+      state.view !== 'database' &&
+      (mode === 'states' || mode === 'districts') &&
+      activeDs &&
+      viewCtx
+    );
+    layer.classList.toggle('hidden', !canShow);
+    if (!canShow) {
+      setPosterEditorOpen(false);
+      return;
+    }
+
+    const resizeHandlesHtml = `
+      <span class="poster-resize-handle poster-rh-n" data-resize-dir="n" aria-hidden="true"></span>
+      <span class="poster-resize-handle poster-rh-s" data-resize-dir="s" aria-hidden="true"></span>
+      <span class="poster-resize-handle poster-rh-w" data-resize-dir="w" aria-hidden="true"></span>
+      <span class="poster-resize-handle poster-rh-e" data-resize-dir="e" aria-hidden="true"></span>
+      <span class="poster-resize-handle poster-rh-se" data-resize-dir="se" title="Drag to resize" aria-hidden="true"></span>`;
+
+    const makeHoverActions = (blockKey, labelWord) => `
+      <div class="poster-hover-actions">
+        <button type="button" class="poster-act-btn" data-poster-edit="${blockKey}" title="Customize ${labelWord} font, alignment &amp; text" aria-label="Edit ${labelWord}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+        </button>
+        <button type="button" class="poster-act-btn" data-poster-hide="${blockKey}" title="Hide ${labelWord}" aria-label="Hide ${labelWord}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="11" height="11" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>`;
+
+    const indData = buildPosterIndicatorData(activeDs, viewCtx);
+    if (indData) {
+      if (indData.type === 'categorical') {
+        indCard.innerHTML = `
+          ${resizeHandlesHtml}
+          ${makeHoverActions('indicator', 'Indicator')}
+          <div class="poster-ind-title">${escapeHtml(indData.title)}</div>
+          <div class="poster-ind-cats">${indData.categories.map((c) => `
+            <span class="poster-ind-cat-item"><span class="poster-ind-cat-dot" style="background:${escapeHtml(c.color)}"></span><span>${escapeHtml(c.label)}</span></span>`).join('')}
+          </div>`;
+      } else {
+        indCard.innerHTML = `
+          ${resizeHandlesHtml}
+          ${makeHoverActions('indicator', 'Indicator')}
+          <div class="poster-ind-title">${escapeHtml(indData.title)}</div>
+          <div class="poster-ind-ramp" style="grid-template-columns:repeat(${indData.stops.length},1fr)">${indData.stops.map((c) => `<span class="poster-ind-step" style="background:${escapeHtml(c)}"></span>`).join('')}</div>
+          <div class="poster-ind-scale">
+            <span>${escapeHtml(indData.minLabel)}</span>
+            ${indData.unitNote ? `<span class="poster-ind-unit">${escapeHtml(indData.unitNote)}</span>` : ''}
+            <span>${escapeHtml(indData.maxLabel)}</span>
+          </div>`;
+      }
+    }
+
+    const heroData = buildPosterHeroData(activeDs, viewCtx, mode, features);
+    if (heroData) {
+      heroCard.innerHTML = `
+        ${resizeHandlesHtml}
+        ${makeHoverActions('hero', 'Hero Metric')}
+        <div class="poster-hero-lbl">${escapeHtml(heroData.label)}</div>
+        <div class="poster-hero-val" id="poster-hero-val-txt" title="Double-click to edit value">${escapeHtml(heroData.value)}</div>
+        <div class="poster-hero-sub">${escapeHtml(heroData.subtitle)}</div>`;
+      const valTxt = $('poster-hero-val-txt');
+      if (valTxt) {
+        valTxt.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          setPosterEditorOpen(true, 'poster-ed-val', 'hero');
+        });
+      }
+    }
+
+    if (srcCard) {
+      const srcTxt = buildPosterSourceData(activeDs);
+      srcCard.innerHTML = `
+        ${resizeHandlesHtml}
+        ${makeHoverActions('source', 'Source')}
+        <div class="poster-source-txt">${escapeHtml(srcTxt)}</div>`;
+      bindPosterBoxInteractions(srcCard, 'source');
+    }
+
+    [indCard, heroCard, srcCard].forEach((cardEl) => {
+      if (!cardEl) return;
+      cardEl.querySelectorAll('[data-poster-edit]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const blk = btn.dataset.posterEdit;
+          const focusId = blk === 'hero' ? 'poster-ed-val' : (blk === 'source' ? 'poster-ed-source' : 'poster-ed-ind-title');
+          setPosterEditorOpen(true, focusId, blk);
+        });
+      });
+      cardEl.querySelectorAll('[data-poster-hide]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const blk = btn.dataset.posterHide;
+          if (!state.posterVisible) state.posterVisible = { indicator: true, hero: true, source: true };
+          state.posterVisible[blk] = false;
+          renderPosterOverlay();
+          if (state.posterEditorOpen) setPosterEditorOpen(true);
+          updateMapLabels();
+        });
+      });
+    });
+
+    bindPosterBoxInteractions(indCard, 'indicator');
+    bindPosterBoxInteractions(heroCard, 'hero');
+    layer.style.opacity = '';
+    positionPosterCards();
+  }
+
+  function exportPosterInstagramPng() {
+    if (!isPosterEligibleView()) return;
+    const ctx = getVisibleMapContext();
+    const mode = ctx.mode;
+    const activeDs = resolveFallbackIndicator(mode);
+    const viewCtx = state.activeViewResult;
+    if (!activeDs || !viewCtx || !allData.states) return;
+
+    const WEST = 66;
+    const EAST = 98;
+    const NORTH = 38;
+    const SOUTH = 8;
+    const mercY = (lat) => {
+      const clamped = Math.max(-85, Math.min(85, lat));
+      return Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360));
+    };
+    const mNorth = mercY(NORTH);
+    const mSouth = mercY(SOUTH);
+    const mSpanY = mNorth - mSouth;
+    const lonSpanRad = ((EAST - WEST) * Math.PI) / 180;
+
+    const W = 2160;
+    const H = Math.round(W * (mSpanY / lonSpanRad)); // 2245 px
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+
+    const toPt = (lng, lat) => [
+      ((lng - WEST) / (EAST - WEST)) * W,
+      ((mNorth - mercY(lat)) / mSpanY) * H
+    ];
+
+    // Exact fonts matching the live map (var(--font-sans) & var(--font-mono)) on a clean white background
+    const rootStyle = getComputedStyle(document.documentElement);
+    const sansFontFamily = getComputedStyle(document.body).fontFamily || '"Inter", "Segoe UI", sans-serif';
+    const monoFontFamily = rootStyle.getPropertyValue('--font-mono').trim() || '"JetBrains Mono", "Cascadia Mono", Consolas, monospace';
+
+    const mapBg = '#FFFFFF';
+    const neighborFill = '#F1F5F9';
+    const neighborStroke = '#CBD5E1';
+    const textPrimary = '#0F172A';
+    const textSecondary = '#475569';
+    const pillBg = 'rgba(255, 255, 255, 0.78)';
+    const pillBorder = 'rgba(15, 23, 42, 0.12)';
+    const pillNameColor = 'rgba(15, 23, 42, 0.80)';
+    const accentText = '#0F766E';
+
+    g.fillStyle = mapBg;
+    g.fillRect(0, 0, W, H);
+
+    const traceGeoPolygon = (geom) => {
+      if (!geom || !geom.coordinates) return;
+      g.beginPath();
+      const polys = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+      for (let p = 0; p < polys.length; p++) {
+        const rings = polys[p];
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
+          for (let i = 0; i < ring.length; i++) {
+            const [px, py] = toPt(ring[i][0], ring[i][1]);
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+        }
+      }
+    };
+
+    const drawRoundRect = (x, y, w, h, r) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      g.beginPath();
+      g.moveTo(x + rad, y);
+      g.lineTo(x + w - rad, y);
+      g.quadraticCurveTo(x + w, y, x + w, y + rad);
+      g.lineTo(x + w, y + h - rad);
+      g.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      g.lineTo(x + rad, y + h);
+      g.quadraticCurveTo(x, y + h, x, y + h - rad);
+      g.lineTo(x, y + rad);
+      g.quadraticCurveTo(x, y, x + rad, y);
+      g.closePath();
+    };
+
+    // 1. Muted neighboring countries on crisp white canvas
+    if (allData.neighbors && Array.isArray(allData.neighbors.features)) {
+      g.fillStyle = neighborFill;
+      g.strokeStyle = neighborStroke;
+      g.lineWidth = 1.5;
+      for (const nf of allData.neighbors.features) {
+        traceGeoPolygon(nf.geometry);
+        g.fill('evenodd');
+        g.stroke();
+      }
+    }
+
+    // 2. Active India layer (States or Districts) with exact choropleth colors
+    const bubblesAllowed = Boolean(activeDs && viewCtx && (viewCtx.type === 'numeric' || viewCtx.type === 'diverging'));
+    const effectiveVizMode = (state.vizMode === 'bubbles' && bubblesAllowed) ? 'bubbles' : 'choropleth';
+    const isNationalDistricts = mode === 'districts' && !state.drilledState && !state.stateFilter;
+    const baseFeatures = (mode === 'districts' && allData.districts && Array.isArray(allData.districts.features))
+      ? allData.districts.features
+      : (allData.states.features || []);
+    const activeIds = new Set((ctx.features || []).map((f) => featureId(mode, f)));
+    const ordered = baseFeatures.slice().sort((a, b) => featureGeoArea(b) - featureGeoArea(a));
+
+    const baseBorder = mode === 'states' ? 'rgba(15, 23, 42, 0.42)' : 'rgba(15, 23, 42, 0.24)';
+    const missingLightFill = '#E2E8F0';
+    const mutedPolyFill = '#EEF2F6';
+
+    const resolvePngFill = (feat) => {
+      const rec = resolvedFeatureData(viewCtx, mode, feat);
+      const col = colorForFeature(activeDs, viewCtx, mode, feat);
+      if (!rec) return missingLightFill;
+      return col;
+    };
+
+    for (const feat of ordered) {
+      const fid = featureId(mode, feat);
+      const isInScope = activeIds.has(fid);
+      traceGeoPolygon(feat.geometry);
+      if (effectiveVizMode === 'bubbles') {
+        g.fillStyle = '#E2E8F0';
+        g.globalAlpha = 0.72;
+        g.fill('evenodd');
+        g.globalAlpha = 1;
+        g.strokeStyle = baseBorder;
+        g.lineWidth = mode === 'states' ? 1.9 : 1.0;
+        g.stroke();
+      } else {
+        g.fillStyle = isInScope ? resolvePngFill(feat) : mutedPolyFill;
+        g.globalAlpha = isInScope ? 0.94 : 0.48;
+        g.fill('evenodd');
+        g.globalAlpha = 1;
+        g.strokeStyle = baseBorder;
+        g.lineWidth = mode === 'states' ? 2.0 : (isNationalDistricts ? 0.85 : 1.15);
+        g.stroke();
+      }
+    }
+
+    if (mode === 'districts' && allData.states && Array.isArray(allData.states.features)) {
+      g.strokeStyle = 'rgba(15, 23, 42, 0.56)';
+      g.lineWidth = 2.0;
+      for (const sf of allData.states.features) {
+        traceGeoPolygon(sf.geometry);
+        g.stroke();
+      }
+    }
+
+    if (effectiveVizMode === 'bubbles') {
+      const stops = getSchemeStops(activeDs, viewCtx.view);
+      const sMin = viewCtx.scaleMin != null ? viewCtx.scaleMin : viewCtx.min;
+      const sMax = viewCtx.scaleMax != null ? viewCtx.scaleMax : viewCtx.max;
+      const span = sMax - sMin;
+      const maxMag = Math.max(Math.abs(sMin), Math.abs(sMax), 1e-9);
+      for (const feat of (ctx.features || [])) {
+        const rec = resolvedFeatureData(viewCtx, mode, feat);
+        if (!rec || rec.value == null || rec.value === '') continue;
+        const val = Number(rec.value);
+        if (!Number.isFinite(val)) continue;
+        const center = featureCenter(feat);
+        if (!center) continue;
+        const [cx, cy] = toPt(center[1], center[0]);
+        const t = span === 0 ? 0.5 : (val - sMin) / span;
+        let areaNorm = 0;
+        if (viewCtx.type === 'diverging') areaNorm = Math.abs(val) / maxMag;
+        else areaNorm = val <= 0 ? 0 : Math.max(0, Math.min(1, val / Math.max(sMax, 1e-9)));
+        const r = (val === 0 ? 4 : 5 + Math.sqrt(Math.max(0, areaNorm)) * 19) * 3.1;
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.fillStyle = viewCtx.type === 'diverging' ? interpolateColor(stops, t) : quantizeColor(stops, t);
+        g.globalAlpha = val === 0 ? 0.58 : 0.86;
+        g.fill();
+        g.globalAlpha = 1;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 2.2;
+        g.stroke();
+      }
+    }
+
+    const vis = state.posterVisible || { indicator: true, hero: true, source: true };
+    const fScale = state.posterFontScale || { indicator: 1, hero: 1, source: 1 };
+    const alignMap = state.posterAlign || { indicator: 'left', hero: 'left', source: 'left' };
+
+    // Reserve exact rects of visible indicator, hero & source blocks (respecting custom resize/drag bounds)
+    const bInd = (state.posterBounds && state.posterBounds.indicator) || { west: 82, east: 94, north: 34, south: 30 };
+    const [indX1, indY1] = toPt(bInd.west, bInd.north);
+    const [indX2, indY2] = toPt(bInd.east, bInd.south);
+    const indBox = { x: indX1, y: indY1, w: Math.max(240, indX2 - indX1), h: Math.max(120, indY2 - indY1) };
+
+    const bHero = (state.posterBounds && state.posterBounds.hero) || { west: 84, east: 90, north: 16, south: 10 };
+    const [heroX1, heroY1] = toPt(bHero.west, bHero.north);
+    const [heroX2, heroY2] = toPt(bHero.east, bHero.south);
+    const heroBox = { x: heroX1, y: heroY1, w: Math.max(220, heroX2 - heroX1), h: Math.max(140, heroY2 - heroY1) };
+
+    const bSrc = (state.posterBounds && state.posterBounds.source) || { west: 66, east: 76, north: 10, south: 8 };
+    const [srcX1, srcY1] = toPt(bSrc.west, bSrc.north);
+    const [srcX2, srcY2] = toPt(bSrc.east, bSrc.south);
+    const srcBox = { x: srcX1, y: srcY1, w: Math.max(240, srcX2 - srcX1), h: Math.max(60, srcY2 - srcY1) };
+
+    const placed = [];
+    if (vis.indicator !== false) placed.push({ left: indBox.x - 16, top: indBox.y - 16, right: indBox.x + indBox.w + 16, bottom: indBox.y + indBox.h + 16 });
+    if (vis.hero !== false) placed.push({ left: heroBox.x - 16, top: heroBox.y - 16, right: heroBox.x + heroBox.w + 16, bottom: heroBox.y + heroBox.h + 16 });
+    if (vis.source !== false) placed.push({ left: srcBox.x - 12, top: srcBox.y - 12, right: srcBox.x + srcBox.w + 12, bottom: srcBox.y + srcBox.h + 12 });
+
+    // 3. Draw .label-pill badges matching exact live map fonts & layout
+    const showNames = state.showNames;
+    const showCodes = mode === 'states' && state.showCodes;
+    const showNumbers = state.showNumbers;
+    if (showNames || showCodes || showNumbers) {
+      const labelFeats = (ctx.features || []).map((f) => {
+        const c = featureCenter(f);
+        return { f, c, area: featureGeoArea(f) };
+      }).filter((item) => item.c !== null).sort((a, b) => b.area - a.area);
+
+      const isStateMode = mode === 'states';
+      const namePx = isStateMode ? 19 : 15;
+      const valPx = isStateMode ? 22 : 18;
+      const nameFont = `500 ${namePx}px ${sansFontFamily}`;
+      const valFont = `700 ${valPx}px ${monoFontFamily}`;
+      const pillPadX = isStateMode ? 11 : 8;
+      const pillPadY = isStateMode ? 5 : 4;
+      const rowGap = isStateMode ? 3 : 2;
+
+      const measureLblBox = (txt, vTxt, px, py) => {
+        g.font = nameFont;
+        const nw = txt ? g.measureText(txt).width : 0;
+        const hasV = Boolean(vTxt && vTxt !== '—');
+        g.font = valFont;
+        const vw = hasV ? g.measureText(vTxt).width : 0;
+        const bw = Math.max(40, Math.max(nw, vw) + pillPadX * 2);
+        const bh = (txt && hasV)
+          ? (namePx + rowGap + valPx + pillPadY * 2)
+          : ((hasV ? valPx : namePx) + pillPadY * 2);
+        return { left: px - bw / 2, top: py - bh / 2, right: px + bw / 2, bottom: py + bh / 2, bw, bh };
+      };
+
+      const radialCands = [];
+      [28, 48, 70, 94, 120, 148, 180].forEach((rad) => {
+        const steps = rad <= 30 ? 8 : 12;
+        for (let k = 0; k < steps; k++) {
+          const ang = (k * 2 * Math.PI) / steps;
+          radialCands.push([Math.round(rad * Math.cos(ang)), Math.round(rad * Math.sin(ang)), rad]);
+        }
+      });
+
+      const unprojPt = (px, py) => {
+        const lng = WEST + (px / W) * (EAST - WEST);
+        const mY = mNorth - (py / H) * mSpanY;
+        const lat = (2 * Math.atan(Math.exp(mY)) - Math.PI / 2) * (180 / Math.PI);
+        return { lat, lng };
+      };
+
+      const findCanvasPlacement = (f, px, py, txt, vTxt) => {
+        const cBox = measureLblBox(txt, vTxt, px, py);
+        if (cBox.left >= 12 && cBox.right <= W - 12 && cBox.top >= 12 && cBox.bottom <= H - 12 &&
+            !placed.some((r) => rectOverlaps(cBox, r))) {
+          return { x: px, y: py, box: cBox, dist: 0, insideOwn: true };
+        }
+        if (!isStateMode) return null;
+        let best = null;
+        for (const [dx, dy, dist] of radialCands) {
+          const ax = px + dx;
+          const ay = py + dy;
+          const altBox = measureLblBox(txt, vTxt, ax, ay);
+          if (altBox.left < 12 || altBox.right > W - 12 || altBox.top < 12 || altBox.bottom > H - 12) continue;
+          if (placed.some((r) => rectOverlaps(altBox, r))) continue;
+          const ll = unprojPt(ax, ay);
+          const insideOwn = pointInFeature(ll, f);
+          const tier = insideOwn ? 0 : (labelFeats.some((o) => o.f !== f && pointInFeature(ll, o.f)) ? 2 : 1);
+          const cand = { x: ax, y: ay, box: altBox, dist, insideOwn, tier };
+          if (!best || cand.tier < best.tier || (cand.tier === best.tier && cand.dist < best.dist)) {
+            best = cand;
+            if (cand.tier === 0 && cand.dist <= 30) break;
+          }
+        }
+        return best;
+      };
+
+      for (const { f, c } of labelFeats) {
+        const [px, py] = toPt(c[1], c[0]);
+        let labelText = '';
+        if (showCodes) labelText = featureStateCode(f);
+        else if (showNames) labelText = featureName(mode, f);
+
+        let valText = '';
+        if (showNumbers) {
+          const rec = resolvedFeatureData(viewCtx, mode, f);
+          const rawV = rec ? rec.value : rawRecordForFeature(activeDs, mode, f);
+          valText = formatDatasetValue(rawV, activeDs, true, viewCtx.view);
+        }
+        if (!labelText && (!valText || valText === '—')) continue;
+
+        let chosenText = labelText;
+        let pl = findCanvasPlacement(f, px, py, chosenText, valText);
+        if (!pl && isStateMode && showNames && !showCodes) {
+          const alts = [];
+          if (chosenText.length > 24) alts.push(chosenText.replace('Dadra and Nagar Haveli and Daman and Diu', 'DNH & DD'));
+          const stCode = featureStateCode(f);
+          if (stCode) alts.push(stCode);
+          for (const alt of alts) {
+            const altPl = findCanvasPlacement(f, px, py, alt, valText);
+            if (altPl) {
+              chosenText = alt;
+              pl = altPl;
+              break;
+            }
+          }
+        }
+        if (!pl) continue;
+        placed.push(pl.box);
+
+        if (pl.dist > 28 && !pl.insideOwn) {
+          g.beginPath();
+          g.moveTo(px, py);
+          g.lineTo(pl.x, pl.y);
+          g.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+          g.lineWidth = 1.6;
+          g.stroke();
+        }
+
+        // Draw .label-pill rounded background & border matching live map
+        drawRoundRect(pl.box.left, pl.box.top, pl.box.bw, pl.box.bh, isStateMode ? 9 : 7);
+        g.fillStyle = pillBg;
+        g.fill();
+        g.strokeStyle = pillBorder;
+        g.lineWidth = 1.2;
+        g.stroke();
+
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const hasVal = Boolean(valText && valText !== '—');
+        if (chosenText && hasVal) {
+          const nameY = pl.box.top + pillPadY + namePx * 0.5;
+          const valY = pl.box.top + pillPadY + namePx + rowGap + valPx * 0.52;
+          g.font = nameFont;
+          g.fillStyle = pillNameColor;
+          g.fillText(chosenText, pl.x, nameY);
+
+          g.font = valFont;
+          g.fillStyle = accentText;
+          g.fillText(valText, pl.x, valY);
+        } else if (hasVal) {
+          g.font = valFont;
+          g.fillStyle = accentText;
+          g.fillText(valText, pl.x, pl.y);
+        } else if (chosenText) {
+          g.font = nameFont;
+          g.fillStyle = pillNameColor;
+          g.fillText(chosenText, pl.x, pl.y);
+        }
+      }
+    }
+
+    // Word-wrap helper for Canvas
+    const wrapLines = (text, maxW, font) => {
+      g.font = font;
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      for (const word of words) {
+        const next = cur ? `${cur} ${word}` : word;
+        if (g.measureText(next).width <= maxW) {
+          cur = next;
+        } else {
+          if (cur) lines.push(cur);
+          cur = word;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    };
+
+    // 4. Draw Borderless (Text-only) Indicator + Color Bar directly on white canvas
+    const indData = vis.indicator !== false ? buildPosterIndicatorData(activeDs, viewCtx) : null;
+    if (indData) {
+      const indScale = Math.max(0.55, Math.min(4.0, Math.min(indBox.w / 810, indBox.h / 260))) * (Number(fScale.indicator) || 1);
+      const indAlign = alignMap.indicator || 'left';
+      const innerW = indBox.w - 16;
+      const titleX = indAlign === 'center' ? (indBox.x + indBox.w / 2) : (indAlign === 'right' ? (indBox.x + indBox.w - 8) : (indBox.x + 8));
+      const titleSize = Math.round(42 * indScale);
+      const titleFont = `700 ${titleSize}px ${sansFontFamily}`;
+      const titleLines = wrapLines(indData.title, innerW, titleFont).slice(0, 3);
+
+      g.textAlign = indAlign;
+      g.textBaseline = 'top';
+      g.fillStyle = textPrimary;
+      g.font = titleFont;
+      let curY = indBox.y + 8;
+      const titleLH = titleSize * 1.18;
+      titleLines.forEach((ln) => {
+        g.fillText(ln, titleX, curY);
+        curY += titleLH;
+      });
+
+      if (indData.type === 'categorical') {
+        let sx = indBox.x + 8;
+        let sy = curY + Math.round(16 * indScale);
+        const catPx = Math.round(24 * indScale);
+        g.font = `600 ${catPx}px ${sansFontFamily}`;
+        g.textAlign = 'left';
+        for (const cat of indData.categories) {
+          const itemW = catPx + g.measureText(cat.label).width + 26;
+          if (sx + itemW > indBox.x + indBox.w - 8) {
+            sx = indBox.x + 8;
+            sy += Math.round(34 * indScale);
+          }
+          g.fillStyle = cat.color;
+          drawRoundRect(sx, sy + 2, Math.round(18 * indScale), Math.round(18 * indScale), 4);
+          g.fill();
+          g.fillStyle = textSecondary;
+          g.fillText(cat.label, sx + Math.round(26 * indScale), sy);
+          sx += itemW;
+        }
+      } else {
+        const barY = curY + Math.round(18 * indScale);
+        const barH = Math.max(12, Math.round(22 * indScale));
+        const nStops = indData.stops.length;
+        const stepW = innerW / Math.max(1, nStops);
+        g.save();
+        drawRoundRect(indBox.x + 8, barY, innerW, barH, barH / 2);
+        g.clip();
+        indData.stops.forEach((col, i) => {
+          g.fillStyle = col;
+          g.fillRect(indBox.x + 8 + i * stepW, barY, stepW + 1, barH);
+        });
+        g.restore();
+
+        const lblY = barY + barH + Math.round(12 * indScale);
+        const scalePx = Math.round(26 * indScale);
+        g.font = `700 ${scalePx}px ${monoFontFamily}`;
+        g.fillStyle = textPrimary;
+        g.textAlign = 'left';
+        g.fillText(indData.minLabel, indBox.x + 8, lblY);
+
+        if (indData.unitNote) {
+          g.font = `500 ${Math.round(22 * indScale)}px ${sansFontFamily}`;
+          g.fillStyle = textSecondary;
+          g.textAlign = 'center';
+          g.fillText(indData.unitNote, indBox.x + indBox.w / 2, lblY + 2);
+        }
+
+        g.font = `700 ${scalePx}px ${monoFontFamily}`;
+        g.fillStyle = textPrimary;
+        g.textAlign = 'right';
+        g.fillText(indData.maxLabel, indBox.x + indBox.w - 8, lblY);
+      }
+    }
+
+    // 5. Draw Borderless (Text-only) Hero Metric directly on white canvas
+    const heroData = vis.hero !== false ? buildPosterHeroData(activeDs, viewCtx, mode, ctx.features) : null;
+    if (heroData) {
+      const heroScale = Math.max(0.55, Math.min(4.0, Math.min(heroBox.w / 405, heroBox.h / 360))) * (Number(fScale.hero) || 1);
+      const heroAlign = alignMap.hero || 'left';
+      const innerW = heroBox.w - 16;
+      const cx = heroAlign === 'center' ? (heroBox.x + heroBox.w / 2) : (heroAlign === 'right' ? (heroBox.x + heroBox.w - 8) : (heroBox.x + 8));
+
+      g.textAlign = heroAlign;
+      g.textBaseline = 'top';
+      g.fillStyle = accentText;
+      const lblPx = Math.round(23 * heroScale);
+      g.font = `700 ${lblPx}px ${sansFontFamily}`;
+      const lblLines = wrapLines(heroData.label.toUpperCase(), innerW, g.font).slice(0, 2);
+      let hy = heroBox.y + 8;
+      lblLines.forEach((ln) => {
+        g.fillText(ln, cx, hy);
+        hy += Math.round(lblPx * 1.24);
+      });
+
+      let valSize = Math.round(72 * heroScale);
+      while (valSize > 26) {
+        g.font = `800 ${valSize}px ${monoFontFamily}`;
+        if (g.measureText(heroData.value).width <= innerW) break;
+        valSize -= 4;
+      }
+      hy += Math.round(12 * heroScale);
+      g.fillStyle = textPrimary;
+      g.fillText(heroData.value, cx, hy);
+      hy += Math.round(valSize * 1.12) + Math.round(12 * heroScale);
+
+      g.fillStyle = textSecondary;
+      const subPx = Math.round(24 * heroScale);
+      const subFont = `500 ${subPx}px ${sansFontFamily}`;
+      const subLines = wrapLines(heroData.subtitle, innerW, subFont).slice(0, 3);
+      g.font = subFont;
+      subLines.forEach((ln) => {
+        g.fillText(ln, cx, hy);
+        hy += Math.round(subPx * 1.28);
+      });
+    }
+
+    // 6. Draw Borderless Source row (A15–E15) directly on white canvas (smaller font than Hero & Indicator)
+    const srcText = vis.source !== false ? buildPosterSourceData(activeDs) : '';
+    if (srcText) {
+      const srcScale = Math.max(0.65, Math.min(3.0, Math.min(srcBox.w / 675, srcBox.h / 120))) * (Number(fScale.source) || 1);
+      const srcAlign = alignMap.source || 'left';
+      const srcPx = Math.round(18 * srcScale);
+      const srcFont = `500 ${srcPx}px ${sansFontFamily}`;
+      const srcInnerW = srcBox.w - 16;
+      const sx = srcAlign === 'center' ? (srcBox.x + srcBox.w / 2) : (srcAlign === 'right' ? (srcBox.x + srcBox.w - 8) : (srcBox.x + 8));
+      const srcLines = wrapLines(srcText, srcInnerW, srcFont).slice(0, 2);
+      const srcLH = Math.round(srcPx * 1.3);
+      let sy = srcBox.y + Math.max(8, srcBox.h - srcLines.length * srcLH - 10);
+      g.textAlign = srcAlign;
+      g.textBaseline = 'top';
+      g.fillStyle = '#64748B';
+      g.font = srcFont;
+      srcLines.forEach((ln) => {
+        g.fillText(ln, sx, sy);
+        sy += srcLH;
+      });
+    }
+
+    const slug = cleanStr(indDisplayName(activeDs)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || mode;
+    const yrSlug = cleanStr(activeDs.year || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const fileName = ['india-atlas', slug, yrSlug, 'ig'].filter(Boolean).join('-') + '.png';
+
+    if (canvas.toBlob) {
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }, 'image/png');
+    } else {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = fileName;
+      a.click();
+    }
+  }
+
   // ---------- Event Wiring ----------
   function wireEvents() {
     // Primary 3 tabs
@@ -12463,6 +13590,142 @@
       });
     });
 
+    // Poster / Instagram Overlay toggle, customize popover, and A1–P15 PNG download
+    if ($('poster-overlay-btn')) {
+      $('poster-overlay-btn').addEventListener('click', () => {
+        state.posterMode = !state.posterMode;
+        if (!state.posterMode) setPosterEditorOpen(false);
+        renderActiveMapLayer(false);
+      });
+    }
+    if ($('poster-customize-btn')) {
+      $('poster-customize-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        setPosterEditorOpen(!state.posterEditorOpen);
+      });
+    }
+    if ($('poster-download-btn')) {
+      $('poster-download-btn').addEventListener('click', exportPosterInstagramPng);
+    }
+    if ($('poster-hero-editor')) {
+      $('poster-hero-editor').addEventListener('click', (e) => e.stopPropagation());
+      $('poster-hero-editor').querySelectorAll('[data-ed-block]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          setPosterEditorOpen(true, '', tabBtn.dataset.edBlock);
+        });
+      });
+      $('poster-hero-editor').querySelectorAll('[data-ed-align]').forEach((aBtn) => {
+        aBtn.addEventListener('click', () => {
+          const blk = state.posterEditorBlock || 'hero';
+          if (!state.posterAlign) state.posterAlign = { indicator: 'left', hero: 'left', source: 'left' };
+          state.posterAlign[blk] = aBtn.dataset.edAlign || 'left';
+          setPosterEditorOpen(true);
+          renderPosterOverlay();
+        });
+      });
+      $('poster-hero-editor').querySelectorAll('[data-hero-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.dataset.heroMode || 'auto';
+          state.posterHeroMetric = nextMode;
+          if (nextMode !== 'custom') state.posterCustomValue = '';
+          setPosterEditorOpen(true, nextMode === 'custom' ? 'poster-ed-val' : '');
+          renderPosterOverlay();
+        });
+      });
+    }
+    if ($('poster-ed-fontsize')) {
+      $('poster-ed-fontsize').addEventListener('input', (e) => {
+        const blk = state.posterEditorBlock || 'hero';
+        const pct = Math.max(55, Math.min(220, Number(e.target.value) || 100));
+        if (!state.posterFontScale) state.posterFontScale = { indicator: 1, hero: 1, source: 1 };
+        state.posterFontScale[blk] = pct / 100;
+        if ($('poster-ed-fontsize-val')) $('poster-ed-fontsize-val').textContent = `${pct}%`;
+        positionPosterCards();
+      });
+    }
+    [
+      ['poster-vis-indicator', 'indicator'],
+      ['poster-vis-hero', 'hero'],
+      ['poster-vis-source', 'source']
+    ].forEach(([chkId, blkKey]) => {
+      if ($(chkId)) {
+        $(chkId).addEventListener('change', (e) => {
+          if (!state.posterVisible) state.posterVisible = { indicator: true, hero: true, source: true };
+          state.posterVisible[blkKey] = Boolean(e.target.checked);
+          renderPosterOverlay();
+          updateMapLabels();
+        });
+      }
+    });
+    if ($('poster-ed-ind-title')) {
+      $('poster-ed-ind-title').addEventListener('input', (e) => {
+        state.posterCustomIndTitle = e.target.value;
+        renderPosterOverlay();
+      });
+    }
+    if ($('poster-ed-label')) {
+      $('poster-ed-label').addEventListener('input', (e) => {
+        state.posterCustomLabel = e.target.value;
+        renderPosterOverlay();
+      });
+    }
+    if ($('poster-ed-val')) {
+      $('poster-ed-val').addEventListener('input', (e) => {
+        state.posterCustomValue = e.target.value;
+        renderPosterOverlay();
+      });
+    }
+    if ($('poster-ed-sub')) {
+      $('poster-ed-sub').addEventListener('input', (e) => {
+        state.posterCustomSubtitle = e.target.value;
+        renderPosterOverlay();
+      });
+    }
+    if ($('poster-ed-source')) {
+      $('poster-ed-source').addEventListener('input', (e) => {
+        state.posterCustomSource = e.target.value;
+        renderPosterOverlay();
+      });
+    }
+    if ($('poster-ed-reset-layout')) {
+      $('poster-ed-reset-layout').addEventListener('click', () => {
+        resetPosterBounds();
+        positionPosterCards();
+        updateMapLabels();
+      });
+    }
+    if ($('poster-ed-reset')) {
+      $('poster-ed-reset').addEventListener('click', () => {
+        state.posterHeroMetric = 'auto';
+        state.posterCustomIndTitle = '';
+        state.posterCustomLabel = '';
+        state.posterCustomValue = '';
+        state.posterCustomSubtitle = '';
+        state.posterCustomSource = '';
+        state.posterVisible = { indicator: true, hero: true, source: true };
+        state.posterFontScale = { indicator: 1, hero: 1, source: 1 };
+        state.posterAlign = { indicator: 'left', hero: 'left', source: 'left' };
+        setPosterEditorOpen(true);
+        renderPosterOverlay();
+        updateMapLabels();
+      });
+    }
+    if ($('poster-ed-done')) {
+      $('poster-ed-done').addEventListener('click', () => setPosterEditorOpen(false));
+    }
+    if ($('poster-ed-close')) {
+      $('poster-ed-close').addEventListener('click', () => setPosterEditorOpen(false));
+    }
+    document.addEventListener('click', (e) => {
+      if (!state.posterEditorOpen) return;
+      const ed = $('poster-hero-editor');
+      const custBtn = $('poster-customize-btn');
+      const isEditAction = e.target && e.target.closest && e.target.closest('[data-poster-edit]');
+      if (ed && !ed.contains(e.target) && (!custBtn || !custBtn.contains(e.target)) && !isEditAction) {
+        setPosterEditorOpen(false);
+      }
+    });
+
     // India Geo Physical Layer multi-select chips
     if ($('layer-all-btn')) {
       $('layer-all-btn').addEventListener('click', () => {
@@ -12540,6 +13803,8 @@
       state.showCodes = false;
       state.showNumbers = true;
       state.showGrid = false;
+      state.posterMode = false;
+      setPosterEditorOpen(false);
       state.scaleMode = 'all_periods';
       state.vizMode = 'choropleth';
       state.physicalLayers = { mountains: true, rivers: true, national_parks: true, capitals: true };

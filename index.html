@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>India Atlas — Geographic Database</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="styles.css?v=8.3" />
+  <link rel="stylesheet" href="styles.css?v=8.8" />
 </head>
 <body>
   <div class="app-shell">
@@ -240,6 +240,32 @@
       </div>
 
       <div class="controls-right">
+        <div class="poster-tools-wrap hidden" id="poster-tools-wrap">
+          <button type="button" class="btn btn-sm btn-ghost poster-toggle-btn" id="poster-overlay-btn" aria-pressed="false" title="Show Indicator (I3–N4) &amp; Hero Metric (J12–L14) cards on map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="7" y1="8" x2="17" y2="8" />
+              <line x1="7" y1="12" x2="13" y2="12" />
+            </svg>
+            <span>Poster</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost poster-cust-btn hidden" id="poster-customize-btn" title="Show/hide blocks, change font size, align &amp; edit text">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+            <span>Edit</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost poster-dl-btn hidden" id="poster-download-btn" title="Download high-quality A1–P15 PNG for Instagram">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>PNG</span>
+          </button>
+        </div>
+
         <div class="segmented" id="viz-mode-group" role="group" aria-label="Map display mode">
           <button type="button" class="seg-btn active" data-viz="choropleth">Fill</button>
           <button type="button" class="seg-btn" data-viz="bubbles">Bubbles</button>
@@ -305,6 +331,83 @@
         <div id="map"></div>
         <div class="grid-overlay hidden" id="grid-overlay" aria-hidden="true"></div>
         <div class="grid-coord-pill hidden" id="grid-coord-pill" aria-hidden="true"></div>
+        <div class="poster-overlay-layer hidden" id="poster-overlay-layer">
+          <div class="poster-card poster-indicator-card" id="poster-indicator-card"></div>
+          <div class="poster-card poster-hero-card" id="poster-hero-card"></div>
+          <div class="poster-card poster-source-card" id="poster-source-card"></div>
+          <div class="poster-hero-editor hidden" id="poster-hero-editor" role="dialog" aria-label="Customize Poster Cards">
+            <div class="poster-ed-hdr">
+              <span>Customize Poster</span>
+              <button type="button" class="btn-icon-sm" id="poster-ed-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="poster-ed-vis-row" id="poster-ed-vis-row">
+              <span class="poster-ed-vis-lbl">Show:</span>
+              <label class="poster-ed-vis-chk"><input type="checkbox" id="poster-vis-indicator" checked /><span>Indicator</span></label>
+              <label class="poster-ed-vis-chk"><input type="checkbox" id="poster-vis-hero" checked /><span>Hero</span></label>
+              <label class="poster-ed-vis-chk"><input type="checkbox" id="poster-vis-source" checked /><span>Source</span></label>
+            </div>
+            <div class="poster-ed-tabs" id="poster-ed-tabs" role="tablist">
+              <button type="button" class="poster-ed-tab" data-ed-block="indicator">Indicator</button>
+              <button type="button" class="poster-ed-tab active" data-ed-block="hero">Hero</button>
+              <button type="button" class="poster-ed-tab" data-ed-block="source">Source</button>
+            </div>
+            <div class="poster-ed-style-row">
+              <label class="poster-ed-size-wrap">
+                <div class="poster-ed-size-head"><span>Font size</span><strong id="poster-ed-fontsize-val">100%</strong></div>
+                <input type="range" id="poster-ed-fontsize" min="55" max="220" step="5" value="100" />
+              </label>
+              <div class="poster-ed-align-wrap">
+                <span>Align</span>
+                <div class="segmented" id="poster-ed-align-group" role="group" aria-label="Text alignment">
+                  <button type="button" class="seg-btn active" data-ed-align="left" title="Align left">Left</button>
+                  <button type="button" class="seg-btn" data-ed-align="center" title="Align center">Center</button>
+                  <button type="button" class="seg-btn" data-ed-align="right" title="Align right">Right</button>
+                </div>
+              </div>
+            </div>
+            <div class="poster-ed-pane hidden" id="poster-pane-indicator">
+              <label class="poster-ed-field">
+                <span>Indicator Title (optional override)</span>
+                <input type="text" id="poster-ed-ind-title" placeholder="Auto (e.g. Population (2011))" maxlength="96" />
+              </label>
+            </div>
+            <div class="poster-ed-pane" id="poster-pane-hero">
+              <div class="poster-ed-presets" id="poster-ed-presets">
+                <button type="button" class="poster-preset-btn" data-hero-mode="auto">Auto</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="total">Total</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="average">Average</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="median">Median</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="highest">Highest</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="lowest">Lowest</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="national">National</button>
+                <button type="button" class="poster-preset-btn" data-hero-mode="custom">Custom</button>
+              </div>
+              <label class="poster-ed-field">
+                <span>Label (optional override)</span>
+                <input type="text" id="poster-ed-label" placeholder="Auto (e.g. INDIA TOTAL)" maxlength="48" />
+              </label>
+              <label class="poster-ed-field" id="poster-ed-val-wrap">
+                <span>Hero Metric Value (editable)</span>
+                <input type="text" id="poster-ed-val" placeholder="Auto (e.g. 121.02 Cr)" maxlength="32" />
+              </label>
+              <label class="poster-ed-field">
+                <span>Subtitle (optional override)</span>
+                <input type="text" id="poster-ed-sub" placeholder="Auto (e.g. 36/36 reporting)" maxlength="64" />
+              </label>
+            </div>
+            <div class="poster-ed-pane hidden" id="poster-pane-source">
+              <label class="poster-ed-field">
+                <span>Source (A15–E15, optional override)</span>
+                <input type="text" id="poster-ed-source" placeholder="Auto from dataset" maxlength="96" />
+              </label>
+            </div>
+            <div class="poster-ed-actions">
+              <button type="button" class="btn btn-sm btn-ghost" id="poster-ed-reset-layout" title="Snap blocks back to I3–N4, J12–L14 &amp; A15–E15">Reset Layout</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="poster-ed-reset">Reset All</button>
+              <button type="button" class="btn btn-sm btn-primary" id="poster-ed-done">Done</button>
+            </div>
+          </div>
+        </div>
 
         <!-- Drill-Down Breadcrumb (Visible when drilled into a State's districts) -->
         <div class="map-drill-bar hidden" id="map-drill-bar">
@@ -1060,6 +1163,6 @@
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="data/assembly_meta.js?v=1.1"></script>
   <script src="db_ui.js?v=5.5"></script>
-  <script src="app.js?v=10.0"></script>
+  <script src="app.js?v=10.6"></script>
 </body>
 </html>
