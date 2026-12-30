@@ -636,6 +636,17 @@
       hero: { west: 84, east: 90, north: 16, south: 10 },      // default J12..L14
       source: { west: 66, east: 76, north: 10, south: 8 }      // default A15..E15
     },
+    exploreOpen: false,
+    exploreState: {
+      indId: '',
+      slots: [],
+      fromPeriod: '',
+      toPeriod: '',
+      corrIndId: '',
+      corrXPeriod: '',
+      corrYPeriod: ''
+    },
+    _explorePathCache: null,
     stateFilter: '',
     regionFilter: '',
     indicatorsByMode: {
@@ -1440,7 +1451,8 @@
     updateThemeIcon();
     styleStaticBaseLayers();
     state._skipNextLayerTween = true;
-    if (state.view !== 'database') renderActiveMapLayer(false);
+    if (state.exploreOpen) renderExplorePage();
+    else if (state.view !== 'database') renderActiveMapLayer(false);
     void document.documentElement.offsetHeight;
     requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching'));
   }
@@ -6289,6 +6301,14 @@
       } else {
         statusText.textContent = 'India States & UTs (36) · Hover for details, click to pin';
       }
+    }
+
+    // Explore entry button (immediately before Poster button, India Map only)
+    const exploreBtn = $('explore-view-btn');
+    const isExploreEligible = mode === 'states' && !state.drilledState && Boolean(activeDs && viewCtx);
+    if (exploreBtn) {
+      exploreBtn.classList.toggle('hidden', !isExploreEligible);
+      exploreBtn.classList.toggle('active', Boolean(state.exploreOpen && isExploreEligible));
     }
 
     // Poster / Instagram overlay toggle & PNG download (States & Districts only)
@@ -11579,6 +11599,7 @@
   async function switchView(nextView) {
     stopTimelinePlayback();
     closeToolbarPopovers();
+    if (state.exploreOpen) closeExploreView(false);
     state.view = nextView;
     document.querySelectorAll('.view-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === nextView);
@@ -13006,6 +13027,996 @@
     }
   }
 
+  // ---------- Explore Multi-Map, Trend, Up/Down & Correlation Page ----------
+  function getExploreStatePaths() {
+    if (state._explorePathCache) return state._explorePathCache;
+    if (!allData.states || !Array.isArray(allData.states.features)) return [];
+
+    const WEST = 66;
+    const EAST = 98;
+    const NORTH = 38;
+    const SOUTH = 8;
+    const W = 400;
+    const H = 416;
+    const mercY = (lat) => {
+      const clamped = Math.max(-85, Math.min(85, lat));
+      return Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360));
+    };
+    const mNorth = mercY(NORTH);
+    const mSouth = mercY(SOUTH);
+    const mSpanY = mNorth - mSouth;
+    const toPt = (lng, lat) => [
+      ((lng - WEST) / (EAST - WEST)) * W,
+      ((mNorth - mercY(lat)) / mSpanY) * H
+    ];
+
+    const out = allData.states.features.map((feat) => {
+      const geom = feat && feat.geometry;
+      let d = '';
+      if (geom && geom.coordinates) {
+        const polys = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+        for (let p = 0; p < polys.length; p++) {
+          const rings = polys[p];
+          for (let r = 0; r < rings.length; r++) {
+            const ring = rings[r];
+            for (let i = 0; i < ring.length; i++) {
+              const [px, py] = toPt(ring[i][0], ring[i][1]);
+              d += (i === 0 ? `M${px.toFixed(1)},${py.toFixed(1)}` : `L${px.toFixed(1)},${py.toFixed(1)}`);
+            }
+            d += 'Z';
+          }
+        }
+      }
+      const c = featureCenter(feat);
+      const [cx, cy] = c ? toPt(c[1], c[0]) : [W / 2, H / 2];
+      return {
+        feat,
+        fid: featureId('states', feat),
+        name: featureName('states', feat),
+        code: featureStateCode(feat),
+        d,
+        cx,
+        cy,
+        area: featureGeoArea(feat)
+      };
+    }).sort((a, b) => b.area - a.area);
+
+    state._explorePathCache = out;
+    return out;
+  }
+
+  function getExplorePeriodsAsc(ds) {
+    if (!ds) return [];
+    const desc = getStateIndicatorPeriodsDesc(ds);
+    return desc.slice().reverse();
+  }
+
+  function pickExploreDefaultSlots(periodsAsc) {
+    const n = periodsAsc.length;
+    if (!n) return ['Static'];
+    if (n <= 4) return periodsAsc.map((p) => p.label);
+    const idxs = [
+      0,
+      Math.round((n - 1) / 3),
+      Math.round((2 * (n - 1)) / 3),
+      n - 1
+    ];
+    const unique = [];
+    idxs.forEach((ix) => {
+      const lbl = periodsAsc[ix] && periodsAsc[ix].label;
+      if (lbl && !unique.includes(lbl)) unique.push(lbl);
+    });
+    return unique;
+  }
+
+  function getExplorePeriodValuesMap(ds, periodLabel) {
+    if (!ds) return {};
+    const pMap = ds.series && ds.series.periodMap;
+    if (pMap && pMap[periodLabel] && pMap[periodLabel].values) {
+      return pMap[periodLabel].values;
+    }
+    if (ds.year === periodLabel && ds.values) return ds.values;
+    return {};
+  }
+
+  function getExplorePeriodMeta(ds, periodLabel) {
+    const pMap = ds && ds.series && ds.series.periodMap;
+    return (pMap && pMap[periodLabel]) || null;
+  }
+
+  function computeExploreGlobalScale(ds, periodsAsc) {
+    let gMin = Infinity;
+    let gMax = -Infinity;
+    (periodsAsc || []).forEach((p) => {
+      const vals = getExplorePeriodValuesMap(ds, p.label);
+      Object.values(vals).forEach((raw) => {
+        if (raw == null || raw === '') return;
+        const num = Number(raw);
+        if (!Number.isFinite(num)) return;
+        if (num < gMin) gMin = num;
+        if (num > gMax) gMax = num;
+      });
+    });
+    if (!Number.isFinite(gMin) || !Number.isFinite(gMax)) {
+      return { min: 0, max: 1 };
+    }
+    return { min: gMin, max: gMax };
+  }
+
+  function exploreColorForVal(ds, rawVal, scaleMin, scaleMax, stops, catColorMap) {
+    if (rawVal == null || rawVal === '') return getMissingFill();
+    if (ds && ds.valueType === 'categorical') {
+      return (catColorMap && catColorMap[String(rawVal)]) || '#14b8a6';
+    }
+    const num = Number(rawVal);
+    if (!Number.isFinite(num)) return getMissingFill();
+    const span = scaleMax - scaleMin;
+    const t = span === 0 ? 0.5 : (num - scaleMin) / span;
+    return quantizeColor(stops, t);
+  }
+
+  function hideExploreHoverTip() {
+    const tip = $('explore-hover-tip');
+    if (tip) tip.classList.add('hidden');
+  }
+
+  function showExploreHoverTip(clientX, clientY, html) {
+    const tip = $('explore-hover-tip');
+    if (!tip) return;
+    tip.innerHTML = html;
+    tip.classList.remove('hidden');
+    const pad = 14;
+    const tw = tip.offsetWidth || 200;
+    const th = tip.offsetHeight || 80;
+    let left = clientX + pad;
+    let top = clientY + pad;
+    if (left + tw > window.innerWidth - 10) left = Math.max(10, clientX - tw - pad);
+    if (top + th > window.innerHeight - 10) top = Math.max(10, clientY - th - pad);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  }
+
+  async function openExploreView() {
+    if (currentGeoMode() !== 'states') return;
+    stopTimelinePlayback();
+    closeToolbarPopovers();
+    hideHoverCard(true);
+    state.detailsOpen = false;
+    state.exploreOpen = true;
+
+    const activeDs = activeDatasetForMode('states') || resolveFallbackIndicator('states');
+    if (activeDs) state.exploreState.indId = activeDs.id;
+
+    $('map-workspace').classList.add('hidden');
+    $('map-controls-bar').classList.add('hidden');
+    $('map-search-wrap').classList.add('hidden');
+    $('export-png').classList.add('hidden');
+    $('database-view').classList.add('hidden');
+    if ($('explore-view')) $('explore-view').classList.remove('hidden');
+    if ($('explore-view-btn')) $('explore-view-btn').classList.add('active');
+    syncDetailsButtonState();
+
+    await renderExplorePage();
+  }
+
+  function closeExploreView(restoreMap = true) {
+    state.exploreOpen = false;
+    hideExploreHoverTip();
+    if ($('explore-view')) $('explore-view').classList.add('hidden');
+    if ($('explore-view-btn')) $('explore-view-btn').classList.remove('active');
+    if (restoreMap && state.view !== 'database') {
+      $('map-workspace').classList.remove('hidden');
+      $('map-controls-bar').classList.remove('hidden');
+      $('map-search-wrap').classList.remove('hidden');
+      $('export-png').classList.remove('hidden');
+      syncDetailsButtonState();
+      setTimeout(() => map && map.invalidateSize(), 20);
+      renderActiveMapLayer(false);
+    }
+  }
+
+  function formatExploreDelta(delta, ds) {
+    if (delta == null || !Number.isFinite(delta)) return '—';
+    return formatDatasetValue(delta, ds, true, 'abs_change');
+  }
+
+  function renderExploreTrendSvg(ds, periodsAsc, highlightedLabels, statePaths) {
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const pts = periodsAsc.map((p) => {
+      const pMeta = getExplorePeriodMeta(ds, p.label);
+      const vals = getExplorePeriodValuesMap(ds, p.label);
+      const nums = [];
+      statePaths.forEach((sp) => {
+        const raw = vals[sp.fid];
+        if (raw == null || raw === '') return;
+        const n = Number(raw);
+        if (Number.isFinite(n)) nums.push(n);
+      });
+      nums.sort((a, b) => a - b);
+      const nat = (pMeta && pMeta.national_value != null && Number.isFinite(Number(pMeta.national_value)))
+        ? Number(pMeta.national_value)
+        : null;
+      const sum = nums.length ? nums.reduce((s, x) => s + x, 0) : null;
+      const mean = nums.length ? (sum / nums.length) : null;
+      const primary = nat != null ? nat : (isSummableIndicator(ds) ? sum : mean);
+      const minV = nums.length ? nums[0] : null;
+      const maxV = nums.length ? nums[nums.length - 1] : null;
+      return {
+        label: p.label,
+        primary,
+        primaryKind: nat != null ? 'National' : (isSummableIndicator(ds) ? 'Total' : 'State Avg'),
+        mean,
+        minV,
+        maxV,
+        count: nums.length,
+        isMapped: highlightedLabels.includes(p.label)
+      };
+    }).filter((pt) => pt.primary != null);
+
+    if (pts.length < 2) {
+      return `<div class="explore-chart-note">Trend graph requires at least 2 numeric reporting periods (currently ${pts.length}).</div>`;
+    }
+
+    const W = 540;
+    const H = 248;
+    const padL = 62;
+    const padR = 20;
+    const padT = 20;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const primVals = pts.map((p) => p.primary);
+    let yMin = Math.min(...primVals);
+    let yMax = Math.max(...primVals);
+    if (yMin === yMax) {
+      yMin -= 1;
+      yMax += 1;
+    } else {
+      const margin = (yMax - yMin) * 0.14;
+      yMin = yMin >= 0 ? Math.max(0, yMin - margin) : yMin - margin;
+      yMax += margin;
+    }
+
+    const toX = (idx) => padL + (idx / Math.max(1, pts.length - 1)) * plotW;
+    const toY = (val) => padT + (1 - (val - yMin) / Math.max(1e-9, yMax - yMin)) * plotH;
+
+    const gridColor = isLight ? 'rgba(15,23,42,0.09)' : 'rgba(148,179,210,0.12)';
+    const lblColor = isLight ? '#64748b' : '#9eb2c7';
+    const lineColor = '#14b8a6';
+    const areaFill = isLight ? 'rgba(20,184,166,0.14)' : 'rgba(20,184,166,0.18)';
+
+    let gridHtml = '';
+    for (let i = 0; i <= 4; i++) {
+      const frac = i / 4;
+      const yv = yMin + (yMax - yMin) * (1 - frac);
+      const py = padT + plotH * frac;
+      gridHtml += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" stroke="${gridColor}" stroke-width="1"/>`;
+      gridHtml += `<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" fill="${lblColor}" font-size="10" font-family="var(--font-mono)">${escapeHtml(formatDatasetValue(yv, ds, true, 'value'))}</text>`;
+    }
+
+    const coords = pts.map((p, idx) => [toX(idx), toY(p.primary)]);
+    const linePath = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+    const xLabelStep = pts.length > 8 ? Math.ceil(pts.length / 6) : 1;
+    let dotsHtml = '';
+    pts.forEach((p, idx) => {
+      const [cx, cy] = coords[idx];
+      if (idx % xLabelStep === 0 || idx === pts.length - 1) {
+        gridHtml += `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${lblColor}" font-size="10" font-family="var(--font-mono)">${escapeHtml(p.label)}</text>`;
+      }
+      const r = p.isMapped ? 5.2 : 3.6;
+      const fill = p.isMapped ? '#14b8a6' : (isLight ? '#0f172a' : '#e2e8f0');
+      const stroke = isLight ? '#ffffff' : '#0f1924';
+      dotsHtml += `<circle class="explore-trend-pt" data-pt-idx="${idx}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.8" style="cursor:pointer"/>`;
+    });
+
+    const svg = `
+      <svg class="explore-svg-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        ${gridHtml}
+        <path d="${areaPath}" fill="${areaFill}" />
+        <path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        ${dotsHtml}
+      </svg>`;
+    return { svg, pts };
+  }
+
+  function renderExploreUpDownSvg(changes, ds) {
+    if (!changes.length) {
+      return '<div class="explore-chart-note">No overlapping states with numeric values in both periods.</div>';
+    }
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const upColor = isLight ? '#059669' : '#34D399';
+    const downColor = isLight ? '#E11D48' : '#FB7185';
+    const zeroColor = isLight ? 'rgba(15,23,42,0.28)' : 'rgba(148,179,210,0.35)';
+    const textColor = isLight ? '#1e293b' : '#cbd5e1';
+
+    const maxAbs = Math.max(...changes.map((c) => Math.abs(c.delta)), 1e-9);
+    const hasNeg = changes.some((c) => c.delta < 0);
+    const hasPos = changes.some((c) => c.delta > 0);
+
+    const rowH = 21;
+    const W = 560;
+    const padL = 132;
+    const padR = 86;
+    const H = Math.max(120, changes.length * rowH + 22);
+    const barAreaW = W - padL - padR;
+    const zeroX = (hasNeg && hasPos) ? (padL + barAreaW * 0.45) : (hasNeg ? (padL + barAreaW) : padL);
+    const scalePos = hasPos ? ((padL + barAreaW - zeroX) / maxAbs) : 0;
+    const scaleNeg = hasNeg ? ((zeroX - padL) / maxAbs) : 0;
+
+    let barsHtml = `<line x1="${zeroX.toFixed(1)}" y1="6" x2="${zeroX.toFixed(1)}" y2="${H - 8}" stroke="${zeroColor}" stroke-width="1.2" />`;
+    changes.forEach((c, idx) => {
+      const y = 10 + idx * rowH;
+      const isUp = c.delta > 0;
+      const isDown = c.delta < 0;
+      const bw = isUp ? Math.max(2, c.delta * scalePos) : (isDown ? Math.max(2, Math.abs(c.delta) * scaleNeg) : 2);
+      const bx = isDown ? (zeroX - bw) : zeroX;
+      const fill = isUp ? upColor : (isDown ? downColor : zeroColor);
+      const shortName = c.name.length > 18 ? `${c.name.slice(0, 17)}…` : c.name;
+      const deltaTxt = formatExploreDelta(c.delta, ds);
+      const lblX = isDown ? (padL + barAreaW + 8) : Math.min(W - 6, zeroX + bw + 6);
+
+      barsHtml += `
+        <g class="explore-updown-row" data-fid="${escapeHtml(c.fid)}" style="cursor:pointer">
+          <rect x="0" y="${y - 2}" width="${W}" height="${rowH}" fill="transparent" />
+          <text x="${padL - 8}" y="${y + 11.5}" text-anchor="end" fill="${textColor}" font-size="10.5" font-weight="500" font-family="var(--font-sans)">${escapeHtml(shortName)}</text>
+          <rect x="${bx.toFixed(1)}" y="${y + 2}" width="${bw.toFixed(1)}" height="12" rx="3" fill="${fill}" opacity="0.88" />
+          <text x="${(isDown ? (zeroX + 8) : lblX).toFixed(1)}" y="${y + 11.5}" text-anchor="start" fill="${fill}" font-size="10" font-weight="700" font-family="var(--font-mono)">${escapeHtml(deltaTxt)}</text>
+        </g>`;
+    });
+
+    return `<svg class="explore-svg-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${barsHtml}</svg>`;
+  }
+
+  function computePearsonAndRegression(points) {
+    const n = points.length;
+    if (n < 3) return null;
+    const meanX = points.reduce((s, p) => s + p.x, 0) / n;
+    const meanY = points.reduce((s, p) => s + p.y, 0) / n;
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    points.forEach((p) => {
+      const dx = p.x - meanX;
+      const dy = p.y - meanY;
+      sxx += dx * dx;
+      syy += dy * dy;
+      sxy += dx * dy;
+    });
+    if (sxx <= 1e-12 || syy <= 1e-12) return null;
+    const r = sxy / Math.sqrt(sxx * syy);
+    const slope = sxy / sxx;
+    const intercept = meanY - slope * meanX;
+    return { r, r2: r * r, slope, intercept, n, meanX, meanY };
+  }
+
+  function renderExploreScatterSvg(points, reg, dsX, dsY) {
+    if (points.length < 3) {
+      return '<div class="explore-chart-note">Select two numeric indicators with at least 3 matched states to visualize correlation.</div>';
+    }
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const W = 580;
+    const H = 310;
+    const padL = 68;
+    const padR = 24;
+    const padT = 22;
+    const padB = 46;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    let xMin = Math.min(...xs);
+    let xMax = Math.max(...xs);
+    let yMin = Math.min(...ys);
+    let yMax = Math.max(...ys);
+    const xPad = (xMax - xMin || 1) * 0.1;
+    const yPad = (yMax - yMin || 1) * 0.12;
+    xMin -= xPad; xMax += xPad;
+    yMin -= yPad; yMax += yPad;
+
+    const toX = (v) => padL + ((v - xMin) / Math.max(1e-9, xMax - xMin)) * plotW;
+    const toY = (v) => padT + (1 - (v - yMin) / Math.max(1e-9, yMax - yMin)) * plotH;
+
+    const gridColor = isLight ? 'rgba(15,23,42,0.09)' : 'rgba(148,179,210,0.12)';
+    const lblColor = isLight ? '#64748b' : '#9eb2c7';
+    const dotFill = '#14b8a6';
+    const regColor = isLight ? '#0f766e' : '#5eead4';
+
+    let gridHtml = '';
+    for (let i = 0; i <= 4; i++) {
+      const frac = i / 4;
+      const yv = yMin + (yMax - yMin) * (1 - frac);
+      const py = padT + plotH * frac;
+      gridHtml += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" stroke="${gridColor}" stroke-width="1"/>`;
+      gridHtml += `<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" fill="${lblColor}" font-size="9.5" font-family="var(--font-mono)">${escapeHtml(formatDatasetValue(yv, dsY, true, 'value'))}</text>`;
+
+      const xv = xMin + (xMax - xMin) * frac;
+      const px = padL + plotW * frac;
+      gridHtml += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${padT + plotH}" stroke="${gridColor}" stroke-width="1"/>`;
+      gridHtml += `<text x="${px.toFixed(1)}" y="${H - 24}" text-anchor="middle" fill="${lblColor}" font-size="9.5" font-family="var(--font-mono)">${escapeHtml(formatDatasetValue(xv, dsX, true, 'value'))}</text>`;
+    }
+
+    gridHtml += `<text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${lblColor}" font-size="10.5" font-weight="600" font-family="var(--font-sans)">${escapeHtml(indDisplayName(dsX))}</text>`;
+
+    let regHtml = '';
+    if (reg) {
+      const x1 = xMin;
+      const y1 = Math.max(yMin, Math.min(yMax, reg.slope * x1 + reg.intercept));
+      const x2 = xMax;
+      const y2 = Math.max(yMin, Math.min(yMax, reg.slope * x2 + reg.intercept));
+      regHtml = `<line x1="${toX(x1).toFixed(1)}" y1="${toY(y1).toFixed(1)}" x2="${toX(x2).toFixed(1)}" y2="${toY(y2).toFixed(1)}" stroke="${regColor}" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.85"/>`;
+    }
+
+    const rankedLabels = points.slice().sort((a, b) => (Math.abs(b.x - (xMin + xMax) / 2) / (xMax - xMin) + Math.abs(b.y - (yMin + yMax) / 2) / (yMax - yMin)) - (Math.abs(a.x - (xMin + xMax) / 2) / (xMax - xMin) + Math.abs(a.y - (yMin + yMax) / 2) / (yMax - yMin)));
+    const placedBoxes = [];
+    let lblHtml = '';
+    rankedLabels.slice(0, 12).forEach((pt) => {
+      const px = toX(pt.x);
+      const py = toY(pt.y);
+      const codeTxt = pt.code || pt.name.slice(0, 8);
+      const bw = codeTxt.length * 6 + 6;
+      const box = { left: px + 6, top: py - 12, right: px + 6 + bw, bottom: py + 2 };
+      if (box.right > W - 8 || box.top < padT) return;
+      if (placedBoxes.some((b) => rectOverlaps(b, box))) return;
+      placedBoxes.push(box);
+      lblHtml += `<text x="${(px + 7).toFixed(1)}" y="${(py - 3).toFixed(1)}" fill="${lblColor}" font-size="9.5" font-weight="600" font-family="var(--font-sans)">${escapeHtml(codeTxt)}</text>`;
+    });
+
+    const dotsHtml = points.map((pt, idx) => `
+      <circle class="explore-scatter-pt" data-sc-idx="${idx}" cx="${toX(pt.x).toFixed(1)}" cy="${toY(pt.y).toFixed(1)}" r="5" fill="${dotFill}" fill-opacity="0.84" stroke="${isLight ? '#ffffff' : '#0f1924'}" stroke-width="1.5" style="cursor:pointer"/>`).join('');
+
+    return `
+      <svg class="explore-svg-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        ${gridHtml}
+        ${regHtml}
+        ${dotsHtml}
+        ${lblHtml}
+      </svg>`;
+  }
+
+  async function renderExplorePage() {
+    const shell = $('explore-shell');
+    if (!shell || !state.exploreOpen) return;
+    hideExploreHoverTip();
+
+    const stateIndicators = (state.indicatorsByMode.states || []).slice();
+    if (!stateIndicators.length) {
+      shell.innerHTML = `<div class="explore-topbar"><button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to India Map</button><span>No State indicators available. Upload data in the Database tab.</span></div>`;
+      if ($('explore-back-btn')) $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
+      return;
+    }
+
+    let ds = stateIndicators.find((d) => d.id === state.exploreState.indId) || activeDatasetForMode('states') || stateIndicators[0];
+    state.exploreState.indId = ds.id;
+    await ensureSeriesLoaded(ds);
+
+    const periodsAsc = getExplorePeriodsAsc(ds);
+    const validLabels = new Set(periodsAsc.map((p) => p.label));
+    let slots = Array.isArray(state.exploreState.slots) ? state.exploreState.slots.filter((lbl) => validLabels.has(lbl)) : [];
+    const targetMax = Math.min(4, Math.max(1, periodsAsc.length));
+    if (slots.length !== targetMax) {
+      slots = pickExploreDefaultSlots(periodsAsc);
+    }
+    state.exploreState.slots = slots;
+
+    if (!validLabels.has(state.exploreState.fromPeriod)) {
+      state.exploreState.fromPeriod = slots[0] || (periodsAsc[0] && periodsAsc[0].label) || '';
+    }
+    if (!validLabels.has(state.exploreState.toPeriod)) {
+      state.exploreState.toPeriod = slots[slots.length - 1] || (periodsAsc[periodsAsc.length - 1] && periodsAsc[periodsAsc.length - 1].label) || '';
+    }
+
+    const numericStates = stateIndicators.filter((d) => d.valueType !== 'categorical');
+    let corrDs = numericStates.find((d) => d.id === state.exploreState.corrIndId && d.id !== ds.id)
+      || numericStates.find((d) => d.id !== ds.id)
+      || ds;
+    state.exploreState.corrIndId = corrDs.id;
+    await ensureSeriesLoaded(corrDs);
+
+    const corrXPeriods = periodsAsc;
+    if (!validLabels.has(state.exploreState.corrXPeriod)) {
+      state.exploreState.corrXPeriod = state.exploreState.toPeriod || (corrXPeriods[corrXPeriods.length - 1] && corrXPeriods[corrXPeriods.length - 1].label) || '';
+    }
+    const corrYPeriodsAsc = getExplorePeriodsAsc(corrDs);
+    const validYLabels = new Set(corrYPeriodsAsc.map((p) => p.label));
+    if (!validYLabels.has(state.exploreState.corrYPeriod)) {
+      state.exploreState.corrYPeriod = validYLabels.has(state.exploreState.corrXPeriod)
+        ? state.exploreState.corrXPeriod
+        : ((corrYPeriodsAsc[corrYPeriodsAsc.length - 1] && corrYPeriodsAsc[corrYPeriodsAsc.length - 1].label) || '');
+    }
+
+    const statePaths = getExploreStatePaths();
+    const isCat = ds.valueType === 'categorical';
+    const stops = getSchemeStops(ds, 'value');
+    const globalScale = isCat ? { min: 0, max: 1 } : computeExploreGlobalScale(ds, periodsAsc);
+
+    let catColorMap = null;
+    if (isCat) {
+      const catCounts = {};
+      periodsAsc.forEach((p) => {
+        const vals = getExplorePeriodValuesMap(ds, p.label);
+        Object.values(vals).forEach((v) => {
+          if (v != null && v !== '') catCounts[String(v)] = (catCounts[String(v)] || 0) + 1;
+        });
+      });
+      const allCats = (ds.series && Array.isArray(ds.series.all_categories) && ds.series.all_categories.length)
+        ? ds.series.all_categories
+        : Object.keys(catCounts).sort();
+      catColorMap = resolveCategoryColorPlan(ds, allCats, catCounts).categoryColors;
+    }
+
+    const byCat = new Map();
+    stateIndicators.forEach((item) => {
+      const cat = item.category || 'Other';
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push(item);
+    });
+    const indOptionsHtml = Array.from(byCat.entries()).map(([cat, list]) => `
+      <optgroup label="${escapeHtml(cat)}">
+        ${list.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === ds.id ? 'selected' : ''}>${escapeHtml(indDisplayName(item))}</option>`).join('')}
+      </optgroup>`).join('');
+
+    const sibs = getStateVariantSiblings(ds);
+    const hasSectorVariants = ['total', 'urban', 'rural'].filter((k) => Boolean(sibs.variants[k])).length > 1;
+    const activeVariantKey = parseIndicatorVariant(ds).variant || 'total';
+    const sectorHtml = hasSectorVariants ? `
+      <div class="segmented" id="explore-sector-group" role="group" aria-label="Sector">
+        ${['total', 'urban', 'rural'].map((vk) => {
+          const target = sibs.variants[vk];
+          const lbl = vk.charAt(0).toUpperCase() + vk.slice(1);
+          return `<button type="button" class="seg-btn ${vk === activeVariantKey ? 'active' : ''}" data-exp-variant="${vk}" ${target ? '' : 'disabled'}>${lbl}</button>`;
+        }).join('')}
+      </div>` : '';
+
+    const legendHtml = isCat ? '' : `
+      <div class="explore-shared-legend">
+        <span>${escapeHtml(formatDatasetValue(globalScale.min, ds, true, 'value'))}</span>
+        <div class="explore-legend-ramp" style="grid-template-columns:repeat(${stops.length},1fr)">
+          ${stops.map((c) => `<span style="background:${escapeHtml(c)}"></span>`).join('')}
+        </div>
+        <span>${escapeHtml(formatDatasetValue(globalScale.max, ds, true, 'value'))}</span>
+      </div>`;
+
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const borderStroke = isLight ? 'rgba(15, 23, 42, 0.36)' : 'rgba(226, 232, 240, 0.28)';
+
+    const mapsHtml = slots.map((pLabel, slotIdx) => {
+      const vals = getExplorePeriodValuesMap(ds, pLabel);
+      const pMeta = getExplorePeriodMeta(ds, pLabel);
+      let matched = 0;
+      let sumV = 0;
+      const polysHtml = statePaths.map((sp) => {
+        const raw = vals[sp.fid];
+        if (raw != null && raw !== '') {
+          matched++;
+          const num = Number(raw);
+          if (Number.isFinite(num)) sumV += num;
+        }
+        const fill = exploreColorForVal(ds, raw, globalScale.min, globalScale.max, stops, catColorMap);
+        return `<path class="explore-state-poly" data-fid="${escapeHtml(sp.fid)}" data-slot="${slotIdx}" d="${sp.d}" fill="${escapeHtml(fill)}" stroke="${borderStroke}" stroke-width="0.9"/>`;
+      }).join('');
+
+      let headStat = `${matched}/36`;
+      if (!isCat && matched > 0) {
+        if (pMeta && pMeta.national_value != null && Number.isFinite(Number(pMeta.national_value))) {
+          headStat = formatDatasetValue(pMeta.national_value, ds, true, 'value');
+        } else if (isSummableIndicator(ds)) {
+          headStat = formatDatasetValue(sumV, ds, true, 'value');
+        } else {
+          headStat = `Avg ${formatDatasetValue(sumV / matched, ds, true, 'value')}`;
+        }
+      }
+
+      const slotOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === pLabel ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+      return `
+        <div class="explore-map-card" data-slot-card="${slotIdx}">
+          <div class="explore-map-hdr">
+            <select class="explore-slot-select" data-slot-idx="${slotIdx}" aria-label="Period for map ${slotIdx + 1}">${slotOpts}</select>
+            <div class="explore-map-meta"><strong>${escapeHtml(headStat)}</strong><span>· ${matched}/36</span></div>
+          </div>
+          <div class="explore-map-svg-wrap">
+            <svg class="explore-map-svg" viewBox="0 0 400 416" xmlns="http://www.w3.org/2000/svg">${polysHtml}</svg>
+          </div>
+        </div>`;
+    }).join('');
+
+    const fromP = state.exploreState.fromPeriod;
+    const toP = state.exploreState.toPeriod;
+    let analysisSectionHtml = '';
+
+    if (isCat || periodsAsc.length < 2) {
+      const note = isCat
+        ? 'Categorical indicators visualize distribution across periods above. Switch to a numeric indicator for Up/Down trend graphs and correlation.'
+        : 'This indicator currently has only 1 reporting period. Upload additional years to view From → To Up/Down analysis and trend graphs.';
+      analysisSectionHtml = `
+        <section class="explore-section">
+          <div class="explore-sec-hdr">
+            <div><h2 class="explore-sec-title">Historical Analysis &amp; Trend</h2><div class="explore-sec-sub">${escapeHtml(note)}</div></div>
+          </div>
+        </section>`;
+      state._exploreTrendPts = [];
+      state._exploreChangesByFid = {};
+    } else {
+      const fromVals = getExplorePeriodValuesMap(ds, fromP);
+      const toVals = getExplorePeriodValuesMap(ds, toP);
+      const fromMeta = getExplorePeriodMeta(ds, fromP);
+      const toMeta = getExplorePeriodMeta(ds, toP);
+
+      const changes = [];
+      let sumFrom = 0;
+      let sumTo = 0;
+      statePaths.forEach((sp) => {
+        const a = fromVals[sp.fid];
+        const b = toVals[sp.fid];
+        if (a == null || a === '' || b == null || b === '') return;
+        const na = Number(a);
+        const nb = Number(b);
+        if (!Number.isFinite(na) || !Number.isFinite(nb)) return;
+        sumFrom += na;
+        sumTo += nb;
+        const delta = nb - na;
+        const pct = Math.abs(na) > 1e-9 ? (delta / Math.abs(na)) * 100 : null;
+        changes.push({ fid: sp.fid, name: sp.name, code: sp.code, fromVal: na, toVal: nb, delta, pct });
+      });
+      changes.sort((a, b) => b.delta - a.delta);
+
+      const upList = changes.filter((c) => c.delta > 1e-9);
+      const downList = changes.filter((c) => c.delta < -1e-9);
+      const flatCount = changes.length - upList.length - downList.length;
+
+      const natFrom = (fromMeta && fromMeta.national_value != null && Number.isFinite(Number(fromMeta.national_value))) ? Number(fromMeta.national_value) : null;
+      const natTo = (toMeta && toMeta.national_value != null && Number.isFinite(Number(toMeta.national_value))) ? Number(toMeta.national_value) : null;
+      const useNat = natFrom != null && natTo != null;
+      const summable = isSummableIndicator(ds);
+      const aggFrom = useNat ? natFrom : (changes.length ? (summable ? sumFrom : sumFrom / changes.length) : null);
+      const aggTo = useNat ? natTo : (changes.length ? (summable ? sumTo : sumTo / changes.length) : null);
+      const aggDelta = (aggFrom != null && aggTo != null) ? (aggTo - aggFrom) : null;
+      const aggPct = (aggDelta != null && Math.abs(aggFrom) > 1e-9) ? (aggDelta / Math.abs(aggFrom)) * 100 : null;
+
+      const topGainer = changes[0] || null;
+      const bottomMover = changes.length ? changes[changes.length - 1] : null;
+      const aggClass = aggDelta > 0 ? 'is-up' : (aggDelta < 0 ? 'is-down' : '');
+      const dirWord = aggDelta > 0 ? 'Increased' : (aggDelta < 0 ? 'Decreased' : 'Unchanged');
+      const aggSub = (aggFrom != null && aggTo != null)
+        ? `${dirWord} · ${formatDatasetValue(aggFrom, ds, true, 'value')} → ${formatDatasetValue(aggTo, ds, true, 'value')}${aggPct != null ? ` (${aggPct >= 0 ? '+' : ''}${stripTrailingZeros(aggPct.toFixed(1))}%)` : ''}`
+        : 'Insufficient matched data';
+
+      const fromOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === fromP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+      const toOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === toP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+      const trendRes = renderExploreTrendSvg(ds, periodsAsc, slots, statePaths);
+      const upDownSvg = renderExploreUpDownSvg(changes, ds);
+
+      const insights = [];
+      if (changes.length) {
+        insights.push(`<span><strong>Direction (${escapeHtml(fromP)} → ${escapeHtml(toP)}):</strong> ${upList.length} of ${changes.length} states increased, ${downList.length} decreased${flatCount ? `, ${flatCount} unchanged` : ''}.</span>`);
+      }
+      if (topGainer) {
+        insights.push(`<span><strong>Biggest increase:</strong> ${escapeHtml(topGainer.name)} (${escapeHtml(formatExploreDelta(topGainer.delta, ds))}).</span>`);
+      }
+      if (bottomMover && bottomMover !== topGainer) {
+        const lbl = bottomMover.delta < 0 ? 'Biggest decrease' : 'Smallest change';
+        insights.push(`<span><strong>${lbl}:</strong> ${escapeHtml(bottomMover.name)} (${escapeHtml(formatExploreDelta(bottomMover.delta, ds))}).</span>`);
+      }
+
+      analysisSectionHtml = `
+        <section class="explore-section">
+          <div class="explore-sec-hdr">
+            <div>
+              <h2 class="explore-sec-title">Change Analysis (${escapeHtml(fromP)} → ${escapeHtml(toP)})</h2>
+              <div class="explore-sec-sub">Track whether ${escapeHtml(indDisplayName(ds))} increased or decreased across states</div>
+            </div>
+            <div class="explore-controls">
+              <span style="font-size:12px;color:var(--text-3)">From</span>
+              <select class="explore-select" id="explore-from-select" aria-label="From period">${fromOpts}</select>
+              <span style="font-size:12px;color:var(--text-3)">To</span>
+              <select class="explore-select" id="explore-to-select" aria-label="To period">${toOpts}</select>
+            </div>
+          </div>
+
+          <div class="explore-kpi-grid">
+            <div class="explore-kpi-card">
+              <div class="explore-kpi-lbl">${useNat ? 'National' : (summable ? 'Aggregate' : 'State Average')} Change</div>
+              <div class="explore-kpi-val ${aggClass}">${escapeHtml(formatExploreDelta(aggDelta, ds))}</div>
+              <div class="explore-kpi-sub">${escapeHtml(aggSub)}</div>
+            </div>
+            <div class="explore-kpi-card">
+              <div class="explore-kpi-lbl">States Up vs Down</div>
+              <div class="explore-kpi-val"><span style="color:#34D399">${upList.length} ↑</span> · <span style="color:#FB7185">${downList.length} ↓</span></div>
+              <div class="explore-kpi-sub">${changes.length} states compared${flatCount ? ` · ${flatCount} flat` : ''}</div>
+            </div>
+            <div class="explore-kpi-card">
+              <div class="explore-kpi-lbl">Top Gainer</div>
+              <div class="explore-kpi-val is-up">${escapeHtml(topGainer ? formatExploreDelta(topGainer.delta, ds) : '—')}</div>
+              <div class="explore-kpi-sub">${escapeHtml(topGainer ? `${topGainer.name} (${formatDatasetValue(topGainer.fromVal, ds, true, 'value')} → ${formatDatasetValue(topGainer.toVal, ds, true, 'value')})` : '—')}</div>
+            </div>
+            <div class="explore-kpi-card">
+              <div class="explore-kpi-lbl">${bottomMover && bottomMover.delta < 0 ? 'Biggest Decline' : 'Smallest Shift'}</div>
+              <div class="explore-kpi-val ${bottomMover && bottomMover.delta < 0 ? 'is-down' : ''}">${escapeHtml(bottomMover ? formatExploreDelta(bottomMover.delta, ds) : '—')}</div>
+              <div class="explore-kpi-sub">${escapeHtml(bottomMover ? `${bottomMover.name} (${formatDatasetValue(bottomMover.fromVal, ds, true, 'value')} → ${formatDatasetValue(bottomMover.toVal, ds, true, 'value')})` : '—')}</div>
+            </div>
+          </div>
+
+          <div class="explore-charts-grid">
+            <div class="explore-chart-panel">
+              <div class="explore-chart-hdr">
+                <span class="explore-chart-title">Historical Trend (${escapeHtml(periodsAsc[0].label)}–${escapeHtml(periodsAsc[periodsAsc.length - 1].label)})</span>
+                <span class="explore-chart-note">Teal dots = mapped periods</span>
+              </div>
+              <div id="explore-trend-wrap">${typeof trendRes === 'string' ? trendRes : trendRes.svg}</div>
+            </div>
+            <div class="explore-chart-panel">
+              <div class="explore-chart-hdr">
+                <span class="explore-chart-title">State-by-State Up &amp; Down (${escapeHtml(fromP)} → ${escapeHtml(toP)})</span>
+                <span class="explore-chart-note">Green = increased · Red = decreased</span>
+              </div>
+              <div class="explore-updown-scroll" id="explore-updown-wrap">${upDownSvg}</div>
+            </div>
+          </div>
+
+          ${insights.length ? `<div class="explore-insights-list">${insights.join('')}</div>` : ''}
+        </section>`;
+      state._exploreTrendPts = (trendRes && trendRes.pts) ? trendRes.pts : [];
+      state._exploreChangesByFid = Object.fromEntries(changes.map((c) => [c.fid, c]));
+    }
+
+    let corrSectionHtml = '';
+    if (isCat || numericStates.length < 2) {
+      corrSectionHtml = `
+        <section class="explore-section">
+          <div class="explore-sec-hdr">
+            <div>
+              <h2 class="explore-sec-title">Correlation Between Two Indicators</h2>
+              <div class="explore-sec-sub">${isCat ? 'Switch to a numeric primary indicator to compute correlation.' : 'Upload at least 2 numeric State indicators to correlate.'}</div>
+            </div>
+          </div>
+        </section>`;
+      state._exploreCorrPts = [];
+    } else {
+      const cxP = state.exploreState.corrXPeriod;
+      const cyP = state.exploreState.corrYPeriod;
+      const xVals = getExplorePeriodValuesMap(ds, cxP);
+      const yVals = getExplorePeriodValuesMap(corrDs, cyP);
+
+      const scatterPts = [];
+      statePaths.forEach((sp) => {
+        const vx = xVals[sp.fid];
+        const vy = yVals[sp.fid];
+        if (vx == null || vx === '' || vy == null || vy === '') return;
+        const nx = Number(vx);
+        const ny = Number(vy);
+        if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+        scatterPts.push({ fid: sp.fid, name: sp.name, code: sp.code, x: nx, y: ny });
+      });
+
+      const reg = computePearsonAndRegression(scatterPts);
+      state._exploreCorrPts = scatterPts;
+
+      const corrYIndOpts = numericStates.filter((d) => d.id !== ds.id).map((item) =>
+        `<option value="${escapeHtml(item.id)}" ${item.id === corrDs.id ? 'selected' : ''}>${escapeHtml(indDisplayName(item))}</option>`
+      ).join('');
+      const corrXPOpts = corrXPeriods.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === cxP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+      const corrYPOpts = corrYPeriodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === cyP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+
+      let rBadge = 'Insufficient data';
+      let rDesc = 'Need at least 3 matched states with values in both indicators.';
+      if (reg) {
+        const absR = Math.abs(reg.r);
+        const strength = absR >= 0.7 ? 'Strong' : (absR >= 0.4 ? 'Moderate' : (absR >= 0.2 ? 'Weak' : 'Very weak / No'));
+        const signWord = absR < 0.2 ? '' : (reg.r > 0 ? ' positive' : ' negative');
+        rBadge = `${strength}${signWord} correlation`;
+        if (absR < 0.2) {
+          rDesc = `No clear linear relationship between ${indDisplayName(ds)} (${cxP}) and ${indDisplayName(corrDs)} (${cyP}) across ${reg.n} states.`;
+        } else if (reg.r > 0) {
+          rDesc = `States with higher ${indDisplayName(ds)} (${cxP}) generally show higher ${indDisplayName(corrDs)} (${cyP}).`;
+        } else {
+          rDesc = `States with higher ${indDisplayName(ds)} (${cxP}) generally show lower ${indDisplayName(corrDs)} (${cyP}).`;
+        }
+      }
+
+      const topX = scatterPts.slice().sort((a, b) => b.x - a.x)[0] || null;
+      const topY = scatterPts.slice().sort((a, b) => b.y - a.y)[0] || null;
+      const lowY = scatterPts.slice().sort((a, b) => a.y - b.y)[0] || null;
+
+      corrSectionHtml = `
+        <section class="explore-section">
+          <div class="explore-sec-hdr">
+            <div>
+              <h2 class="explore-sec-title">Correlation: ${escapeHtml(indDisplayName(ds))} vs ${escapeHtml(indDisplayName(corrDs))}</h2>
+              <div class="explore-sec-sub">Compare how any two State indicators move together across India</div>
+            </div>
+            <div class="explore-controls">
+              <span style="font-size:11.5px;color:var(--text-3)">X Year:</span>
+              <select class="explore-select" id="explore-corr-x-period" aria-label="X indicator period">${corrXPOpts}</select>
+              <span style="font-size:11.5px;color:var(--text-3)">Compare with:</span>
+              <select class="explore-select" id="explore-corr-y-ind" aria-label="Second indicator">${corrYIndOpts}</select>
+              <select class="explore-select" id="explore-corr-y-period" aria-label="Second indicator period">${corrYPOpts}</select>
+            </div>
+          </div>
+
+          <div class="explore-corr-grid">
+            <div class="explore-chart-panel">
+              <div class="explore-chart-hdr">
+                <span class="explore-chart-title">Scatter Plot &amp; Linear Trendline</span>
+                <span class="explore-chart-note">${scatterPts.length} matched states · Hover dots for exact values</span>
+              </div>
+              <div id="explore-scatter-wrap">${renderExploreScatterSvg(scatterPts, reg, ds, corrDs)}</div>
+            </div>
+
+            <div class="explore-corr-stats">
+              <div class="explore-corr-r-box">
+                <div class="explore-kpi-lbl">Pearson Correlation (r)</div>
+                <div class="explore-corr-r-val">${reg ? `${reg.r >= 0 ? '+' : '−'}${Math.abs(reg.r).toFixed(2)}` : '—'}</div>
+                <span class="explore-corr-badge">${escapeHtml(rBadge)}</span>
+                <div class="explore-sec-sub" style="margin-top:4px">${escapeHtml(rDesc)}</div>
+              </div>
+              <div class="explore-corr-list">
+                <div class="explore-corr-row"><span>R² (variance explained)</span><strong>${reg ? `${Math.round(reg.r2 * 100)}%` : '—'}</strong></div>
+                <div class="explore-corr-row"><span>Matched States &amp; UTs</span><strong>${scatterPts.length} / 36</strong></div>
+                ${topX ? `<div class="explore-corr-row"><span>Highest ${escapeHtml(indDisplayName(ds))}</span><strong>${escapeHtml(topX.name)} (${escapeHtml(formatDatasetValue(topX.x, ds, true, 'value'))})</strong></div>` : ''}
+                ${topY ? `<div class="explore-corr-row"><span>Highest ${escapeHtml(indDisplayName(corrDs))}</span><strong>${escapeHtml(topY.name)} (${escapeHtml(formatDatasetValue(topY.y, corrDs, true, 'value'))})</strong></div>` : ''}
+                ${lowY ? `<div class="explore-corr-row"><span>Lowest ${escapeHtml(indDisplayName(corrDs))}</span><strong>${escapeHtml(lowY.name)} (${escapeHtml(formatDatasetValue(lowY.y, corrDs, true, 'value'))})</strong></div>` : ''}
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    shell.innerHTML = `
+      <div class="explore-topbar">
+        <div class="explore-tb-left">
+          <button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to India Map</button>
+          <div class="explore-title-block">
+            <span class="explore-eyebrow">Explore · Multi-Year Comparison &amp; Correlation</span>
+            <h1 class="explore-title">${escapeHtml(indDisplayName(ds))}</h1>
+          </div>
+        </div>
+        <div class="explore-controls">
+          <select class="explore-select" id="explore-ind-select" aria-label="Primary indicator">${indOptionsHtml}</select>
+          ${sectorHtml}
+          ${legendHtml}
+        </div>
+      </div>
+
+      <div class="explore-maps-row cols-${slots.length}">
+        ${mapsHtml}
+      </div>
+
+      ${analysisSectionHtml}
+      ${corrSectionHtml}
+    `;
+
+    if ($('explore-back-btn')) {
+      $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
+    }
+    if ($('explore-ind-select')) {
+      $('explore-ind-select').addEventListener('change', async (e) => {
+        state.exploreState.indId = e.target.value;
+        state.exploreState.slots = [];
+        state.exploreState.fromPeriod = '';
+        state.exploreState.toPeriod = '';
+        state.exploreState.corrXPeriod = '';
+        await renderExplorePage();
+      });
+    }
+    shell.querySelectorAll('[data-exp-variant]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const vk = btn.dataset.expVariant;
+        const target = sibs.variants[vk];
+        if (!target) return;
+        state.exploreState.indId = target.id;
+        await renderExplorePage();
+      });
+    });
+    shell.querySelectorAll('.explore-slot-select').forEach((sel) => {
+      sel.addEventListener('change', async (e) => {
+        const idx = Number(sel.dataset.slotIdx);
+        state.exploreState.slots[idx] = e.target.value;
+        await renderExplorePage();
+      });
+    });
+    if ($('explore-from-select')) {
+      $('explore-from-select').addEventListener('change', async (e) => {
+        state.exploreState.fromPeriod = e.target.value;
+        await renderExplorePage();
+      });
+    }
+    if ($('explore-to-select')) {
+      $('explore-to-select').addEventListener('change', async (e) => {
+        state.exploreState.toPeriod = e.target.value;
+        await renderExplorePage();
+      });
+    }
+    if ($('explore-corr-x-period')) {
+      $('explore-corr-x-period').addEventListener('change', async (e) => {
+        state.exploreState.corrXPeriod = e.target.value;
+        await renderExplorePage();
+      });
+    }
+    if ($('explore-corr-y-ind')) {
+      $('explore-corr-y-ind').addEventListener('change', async (e) => {
+        state.exploreState.corrIndId = e.target.value;
+        state.exploreState.corrYPeriod = '';
+        await renderExplorePage();
+      });
+    }
+    if ($('explore-corr-y-period')) {
+      $('explore-corr-y-period').addEventListener('change', async (e) => {
+        state.exploreState.corrYPeriod = e.target.value;
+        await renderExplorePage();
+      });
+    }
+
+    const stateNameByFid = Object.fromEntries(statePaths.map((sp) => [sp.fid, sp.name]));
+    const setHoveredFid = (fid) => {
+      shell.querySelectorAll('.explore-state-poly').forEach((poly) => {
+        const match = fid && poly.dataset.fid === fid;
+        poly.classList.toggle('is-hovered', Boolean(match));
+        poly.classList.toggle('is-dim', Boolean(fid && !match));
+      });
+    };
+    shell.querySelectorAll('.explore-state-poly').forEach((poly) => {
+      poly.addEventListener('mousemove', (e) => {
+        const fid = poly.dataset.fid;
+        setHoveredFid(fid);
+        const stName = stateNameByFid[fid] || fid;
+        const rowsHtml = slots.map((pLbl) => {
+          const vMap = getExplorePeriodValuesMap(ds, pLbl);
+          const formatted = formatDatasetValue(vMap[fid], ds, true, 'value');
+          return `<div class="eht-row"><span>${escapeHtml(pLbl)}</span><strong>${escapeHtml(formatted)}</strong></div>`;
+        }).join('');
+        showExploreHoverTip(e.clientX, e.clientY, `<div class="eht-title">${escapeHtml(stName)}</div>${rowsHtml}`);
+      });
+      poly.addEventListener('mouseleave', () => {
+        setHoveredFid('');
+        hideExploreHoverTip();
+      });
+    });
+
+    shell.querySelectorAll('.explore-trend-pt').forEach((ptEl) => {
+      ptEl.addEventListener('mousemove', (e) => {
+        const pt = (state._exploreTrendPts || [])[Number(ptEl.dataset.ptIdx)];
+        if (!pt) return;
+        const h = `<div class="eht-title">${escapeHtml(pt.label)}</div>` +
+          `<div class="eht-row"><span>${escapeHtml(pt.primaryKind)}</span><strong>${escapeHtml(formatDatasetValue(pt.primary, ds, true, 'value'))}</strong></div>` +
+          (pt.minV != null ? `<div class="eht-row"><span>Min / Max</span><strong>${escapeHtml(formatDatasetValue(pt.minV, ds, true, 'value'))} – ${escapeHtml(formatDatasetValue(pt.maxV, ds, true, 'value'))}</strong></div>` : '');
+        showExploreHoverTip(e.clientX, e.clientY, h);
+      });
+      ptEl.addEventListener('mouseleave', hideExploreHoverTip);
+    });
+
+    shell.querySelectorAll('.explore-updown-row').forEach((rowEl) => {
+      rowEl.addEventListener('mousemove', (e) => {
+        const c = (state._exploreChangesByFid || {})[rowEl.dataset.fid];
+        if (!c) return;
+        setHoveredFid(c.fid);
+        const pctStr = c.pct != null ? ` (${c.pct >= 0 ? '+' : ''}${stripTrailingZeros(c.pct.toFixed(1))}%)` : '';
+        const h = `<div class="eht-title">${escapeHtml(c.name)}</div>` +
+          `<div class="eht-row"><span>${escapeHtml(fromP)} → ${escapeHtml(toP)}</span><strong>${escapeHtml(formatDatasetValue(c.fromVal, ds, true, 'value'))} → ${escapeHtml(formatDatasetValue(c.toVal, ds, true, 'value'))}</strong></div>` +
+          `<div class="eht-row"><span>Change</span><strong>${escapeHtml(formatExploreDelta(c.delta, ds))}${escapeHtml(pctStr)}</strong></div>`;
+        showExploreHoverTip(e.clientX, e.clientY, h);
+      });
+      rowEl.addEventListener('mouseleave', () => {
+        setHoveredFid('');
+        hideExploreHoverTip();
+      });
+    });
+
+    shell.querySelectorAll('.explore-scatter-pt').forEach((dotEl) => {
+      dotEl.addEventListener('mousemove', (e) => {
+        const pt = (state._exploreCorrPts || [])[Number(dotEl.dataset.scIdx)];
+        if (!pt) return;
+        const h = `<div class="eht-title">${escapeHtml(pt.name)}</div>` +
+          `<div class="eht-row"><span>${escapeHtml(indDisplayName(ds))}</span><strong>${escapeHtml(formatDatasetValue(pt.x, ds, true, 'value'))}</strong></div>` +
+          `<div class="eht-row"><span>${escapeHtml(indDisplayName(corrDs))}</span><strong>${escapeHtml(formatDatasetValue(pt.y, corrDs, true, 'value'))}</strong></div>`;
+        showExploreHoverTip(e.clientX, e.clientY, h);
+      });
+      dotEl.addEventListener('mouseleave', hideExploreHoverTip);
+    });
+  }
+
   // ---------- Event Wiring ----------
   function wireEvents() {
     // Primary 3 tabs
@@ -13589,6 +14600,14 @@
         renderActiveMapLayer(false);
       });
     });
+
+    // Explore multi-map & analysis page button
+    if ($('explore-view-btn')) {
+      $('explore-view-btn').addEventListener('click', () => {
+        if (state.exploreOpen) closeExploreView(true);
+        else openExploreView();
+      });
+    }
 
     // Poster / Instagram Overlay toggle, customize popover, and A1–P15 PNG download
     if ($('poster-overlay-btn')) {

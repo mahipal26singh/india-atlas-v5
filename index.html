@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>India Atlas — Geographic Database</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="styles.css?v=8.8" />
+  <link rel="stylesheet" href="styles.css?v=8.9" />
 </head>
 <body>
   <div class="app-shell">
@@ -240,6 +240,16 @@
       </div>
 
       <div class="controls-right">
+        <button type="button" class="btn btn-sm btn-ghost explore-entry-btn hidden" id="explore-view-btn" title="Explore side-by-side state maps, historical up/down analysis &amp; indicator correlation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+            <rect x="3" y="3" width="8" height="8" rx="1.5" />
+            <rect x="13" y="3" width="8" height="8" rx="1.5" />
+            <rect x="3" y="13" width="8" height="8" rx="1.5" />
+            <rect x="13" y="13" width="8" height="8" rx="1.5" />
+          </svg>
+          <span>Explore</span>
+        </button>
+
         <div class="poster-tools-wrap hidden" id="poster-tools-wrap">
           <button type="button" class="btn btn-sm btn-ghost poster-toggle-btn" id="poster-overlay-btn" aria-pressed="false" title="Show Indicator (I3–N4) &amp; Hero Metric (J12–L14) cards on map">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
@@ -698,6 +708,12 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- Full-Page Explore Comparison & Correlation View -->
+    <section class="explore-workspace hidden" id="explore-view" aria-label="Explore State Maps, Trend Analysis and Correlation">
+      <div class="explore-shell" id="explore-shell"></div>
+      <div class="explore-hover-tip hidden" id="explore-hover-tip" role="status"></div>
     </section>
   </div>
 
@@ -1163,6 +1179,6 @@
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="data/assembly_meta.js?v=1.1"></script>
   <script src="db_ui.js?v=5.5"></script>
-  <script src="app.js?v=10.6"></script>
+  <script src="app.js?v=10.7"></script>
 </body>
 </html>
