@@ -18,11 +18,13 @@
 
   const dbState = {
     categories: [],
-    viewMode: 'files', // 'files' | 'indicators'
+    viewMode: 'files', // 'files' | 'indicators' | 'directions'
     files: [],
     selectedFileIds: new Set(),
     indicators: [],
     selectedIds: new Set(),
+    directionRules: [],
+    directionCounts: {},
     locationsCache: {},
     page: 1,
     pageSize: 25,
@@ -89,6 +91,8 @@
   async function loadCurrentDbTab() {
     if (dbState.viewMode === 'files') {
       await loadFiles();
+    } else if (dbState.viewMode === 'directions') {
+      await loadDirectionRules();
     } else {
       await loadIndicators();
     }
@@ -157,15 +161,23 @@
 
   function syncDbChromeForMode() {
     const isFiles = dbState.viewMode === 'files';
+    const isInds = dbState.viewMode === 'indicators';
+    const isDirs = dbState.viewMode === 'directions';
     document.querySelectorAll('#db-mode-toggle .seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.dbMode === dbState.viewMode);
     });
     if ($('db-search')) {
-      $('db-search').placeholder = isFiles ? 'Search uploaded file...' : 'Search indicator name...';
+      $('db-search').placeholder = isFiles
+        ? 'Search uploaded file...'
+        : (isDirs ? 'Search direction rule or indicator...' : 'Search indicator name...');
     }
-    if ($('db-filter-category')) $('db-filter-category').classList.toggle('hidden', isFiles);
-    if ($('db-filter-type')) $('db-filter-type').classList.toggle('hidden', isFiles);
-    if ($('db-bulk-period-btn')) $('db-bulk-period-btn').classList.toggle('hidden', isFiles);
+    if ($('db-filter-category')) $('db-filter-category').classList.toggle('hidden', !isInds);
+    if ($('db-filter-geo')) $('db-filter-geo').classList.toggle('hidden', isDirs);
+    if ($('db-filter-type')) $('db-filter-type').classList.toggle('hidden', !isInds);
+    if ($('db-filter-direction')) $('db-filter-direction').classList.toggle('hidden', isFiles);
+    if ($('db-bulk-period-btn')) $('db-bulk-period-btn').classList.toggle('hidden', !isInds);
+    if ($('db-add-direction-btn')) $('db-add-direction-btn').classList.toggle('hidden', !isDirs);
+    if (!isDirs && $('db-dir-add-bar')) $('db-dir-add-bar').classList.add('hidden');
 
     const sortSel = $('db-sort');
     if (sortSel) {
@@ -176,11 +188,16 @@
             ['name_asc', 'File Name (A – Z)'],
             ['rows_desc', 'Most Rows']
           ]
-        : [
-            ['updated_desc', 'Recently Updated'],
-            ['name_asc', 'Name (A – Z)'],
-            ['category_asc', 'Category']
-          ];
+        : (isDirs
+          ? [
+              ['name_asc', 'Indicator Name (A – Z)'],
+              ['updated_desc', 'Recently Updated']
+            ]
+          : [
+              ['updated_desc', 'Recently Updated'],
+              ['name_asc', 'Name (A – Z)'],
+              ['category_asc', 'Category']
+            ]);
       const curVals = Array.from(sortSel.options).map((o) => o.value).join(',');
       const nextVals = wantOpts.map((o) => o[0]).join(',');
       if (curVals !== nextVals) {
@@ -190,8 +207,8 @@
 
     const thead = $('db-main-thead');
     if (thead) {
-      thead.innerHTML = isFiles
-        ? `
+      if (isFiles) {
+        thead.innerHTML = `
           <tr>
             <th class="db-cb-col"><input type="checkbox" id="db-select-page-cb" aria-label="Select all on page" /></th>
             <th>File Name</th>
@@ -201,18 +218,30 @@
             <th>Live Rows</th>
             <th>Uploaded</th>
             <th style="text-align:right;">Actions</th>
-          </tr>`
-        : `
+          </tr>`;
+      } else if (isDirs) {
+        thead.innerHTML = `
+          <tr>
+            <th>Indicator Name</th>
+            <th>Direction</th>
+            <th>Matched Live Indicators</th>
+            <th>Source</th>
+            <th>Updated</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>`;
+      } else {
+        thead.innerHTML = `
           <tr>
             <th class="db-cb-col"><input type="checkbox" id="db-select-page-cb" aria-label="Select all on page" /></th>
             <th>Indicator</th>
             <th>Category</th>
             <th>Geography</th>
-            <th>Type</th>
+            <th>Direction</th>
             <th>Periods</th>
             <th>Latest Coverage</th>
             <th style="text-align:right;">Actions</th>
           </tr>`;
+      }
     }
   }
 
@@ -220,8 +249,93 @@
     syncDbChromeForMode();
     if (dbState.viewMode === 'files') {
       renderFilesTable();
+    } else if (dbState.viewMode === 'directions') {
+      renderDirectionsTable();
     } else {
       renderIndicatorsTable();
+    }
+  }
+
+  function normDirVal(raw) {
+    const s = String(raw || '').toLowerCase();
+    if (s === 'lower_better') return 'lower_better';
+    if (s === 'neutral' || s === 'none') return 'neutral';
+    return 'higher_better';
+  }
+
+  function directionSelectHtml(dirVal, attrName, attrId) {
+    const d = normDirVal(dirVal);
+    return `
+      <select class="db-dir-select dir-${d}" ${attrName}="${attrId}" aria-label="Indicator direction">
+        <option value="higher_better" ${d === 'higher_better' ? 'selected' : ''}>Higher is Good</option>
+        <option value="lower_better" ${d === 'lower_better' ? 'selected' : ''}>Higher is Bad</option>
+        <option value="neutral" ${d === 'neutral' ? 'selected' : ''}>Neutral</option>
+      </select>`;
+  }
+
+  async function loadDirectionRules() {
+    const params = new URLSearchParams();
+    const search = $('db-search') ? $('db-search').value.trim() : '';
+    const dir = $('db-filter-direction') ? $('db-filter-direction').value : '';
+    const sort = $('db-sort') ? $('db-sort').value : 'name_asc';
+    if (search) params.set('search', search);
+    if (dir) params.set('direction', dir);
+    if (sort) params.set('sort', sort);
+    const data = await apiJson(`/api/direction-rules?${params.toString()}`);
+    dbState.directionRules = data.items || [];
+    dbState.directionCounts = data.counts || {};
+    const maxPage = Math.max(1, Math.ceil(dbState.directionRules.length / dbState.pageSize));
+    if (dbState.page > maxPage) dbState.page = maxPage;
+    renderCurrentTable();
+  }
+
+  function renderDirectionsTable() {
+    const tbody = $('db-indicators-tbody');
+    if (!tbody) return;
+    if ($('db-bulk-bar')) $('db-bulk-bar').classList.add('hidden');
+    const total = dbState.directionRules.length;
+    if (!total) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center;padding:34px 16px;color:var(--text-2);">
+            <strong>No direction rules match your filter</strong><br />
+            <span style="font-size:12px;color:var(--text-3);">Click <b>+ Add Rule</b> above to add a permanent indicator direction rule.</span>
+          </td>
+        </tr>`;
+      if ($('db-pagination')) $('db-pagination').classList.add('hidden');
+      return;
+    }
+
+    const start = (dbState.page - 1) * dbState.pageSize;
+    const pageItems = dbState.directionRules.slice(start, start + dbState.pageSize);
+    tbody.innerHTML = pageItems.map((r) => `
+      <tr>
+        <td>
+          <div style="font-weight:600;color:var(--text)">${esc(r.name)}</div>
+          <div class="db-ind-sub">${esc(r.norm_key)}</div>
+        </td>
+        <td>${directionSelectHtml(r.direction, 'data-rule-dir-id', r.id)}</td>
+        <td style="font-family:var(--font-mono);font-size:12px;">${r.live_matches > 0 ? `<span class="db-geo-badge">${r.live_matches} indicator${r.live_matches === 1 ? '' : 's'}</span>` : '<span style="color:var(--text-3)">Pending upload</span>'}</td>
+        <td style="font-size:12px;color:var(--text-2);">${esc(r.source_note || 'Final Mapping')}</td>
+        <td style="font-size:12px;color:var(--text-3);">${esc(formatDateShort(r.updated_at))}</td>
+        <td>
+          <div class="db-row-actions">
+            <button type="button" class="btn btn-sm btn-ghost" data-edit-rule-name="${r.id}">Rename</button>
+            <button type="button" class="btn btn-sm btn-danger-outline" data-delete-rule="${r.id}">Delete</button>
+          </div>
+        </td>
+      </tr>`).join('');
+
+    const pag = $('db-pagination');
+    if (pag) {
+      if (total > dbState.pageSize) {
+        pag.classList.remove('hidden');
+        $('db-page-info').textContent = `Showing ${start + 1}–${Math.min(total, start + dbState.pageSize)} of ${total} rules`;
+        $('db-prev-page').disabled = dbState.page <= 1;
+        $('db-next-page').disabled = start + dbState.pageSize >= total;
+      } else {
+        pag.classList.add('hidden');
+      }
     }
   }
 
@@ -231,12 +345,14 @@
     const cat = $('db-filter-category') ? $('db-filter-category').value : '';
     const geo = $('db-filter-geo') ? $('db-filter-geo').value : '';
     const dtype = $('db-filter-type') ? $('db-filter-type').value : '';
+    const dir = $('db-filter-direction') ? $('db-filter-direction').value : '';
     const sort = $('db-sort') ? $('db-sort').value : 'updated_desc';
 
     if (search) params.set('search', search);
     if (cat) params.set('category_id', cat);
     if (geo) params.set('geo_type', geo);
     if (dtype) params.set('data_type', dtype);
+    if (dir) params.set('direction', dir);
     if (sort) params.set('sort', sort);
 
     const data = await apiJson(`/api/indicators?${params.toString()}`);
@@ -407,7 +523,7 @@
           </td>
           <td>${esc(ind.category_name)}</td>
           <td><span class="db-geo-badge">${esc(geoLabel(ind.geo_type))}</span></td>
-          <td>${esc(typeLabel)}</td>
+          <td>${ind.data_type === 'numeric' ? directionSelectHtml(ind.ranking_preference, 'data-ind-dir-id', ind.id) : esc(typeLabel)}</td>
           <td style="font-family:var(--font-mono);font-size:12px;">${esc(ind.period_range)}</td>
           <td style="font-family:var(--font-mono);font-size:12px;">${esc(ind.latest_coverage)}</td>
           <td>
@@ -717,7 +833,7 @@
     $('metric-unit').value = ind.unit || '';
     $('metric-source').value = ind.default_source || '';
     $('metric-kind').value = kindKeyFromMeta(ind.data_type, ind.display_format, ind.unit);
-    $('metric-ranking').value = ind.ranking_preference || 'higher_better';
+    $('metric-ranking').value = normDirVal(ind.ranking_preference);
     $('metric-description').value = ind.description || '';
 
     const weightSel = $('metric-weight');
@@ -1881,6 +1997,42 @@
     $('db-filter-category').addEventListener('change', () => { dbState.page = 1; loadIndicators(); });
     $('db-filter-geo').addEventListener('change', () => { dbState.page = 1; loadCurrentDbTab(); });
     $('db-filter-type').addEventListener('change', () => { dbState.page = 1; loadIndicators(); });
+    if ($('db-filter-direction')) {
+      $('db-filter-direction').addEventListener('change', () => { dbState.page = 1; loadCurrentDbTab(); });
+    }
+    if ($('db-add-direction-btn')) {
+      $('db-add-direction-btn').addEventListener('click', () => {
+        const bar = $('db-dir-add-bar');
+        if (!bar) return;
+        bar.classList.toggle('hidden');
+        if (!bar.classList.contains('hidden') && $('db-new-rule-name')) $('db-new-rule-name').focus();
+      });
+    }
+    if ($('db-cancel-new-rule-btn')) {
+      $('db-cancel-new-rule-btn').addEventListener('click', () => {
+        if ($('db-dir-add-bar')) $('db-dir-add-bar').classList.add('hidden');
+      });
+    }
+    if ($('db-save-new-rule-btn')) {
+      $('db-save-new-rule-btn').addEventListener('click', async () => {
+        const name = ($('db-new-rule-name') && $('db-new-rule-name').value.trim()) || '';
+        const direction = ($('db-new-rule-dir') && $('db-new-rule-dir').value) || 'neutral';
+        if (!name) return;
+        try {
+          await apiJson('/api/direction-rules', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, direction })
+          });
+          if ($('db-new-rule-name')) $('db-new-rule-name').value = '';
+          if ($('db-dir-add-bar')) $('db-dir-add-bar').classList.add('hidden');
+          await loadDirectionRules();
+          callbacks.onDataChanged();
+        } catch (err) {
+          window.alert(err.message);
+        }
+      });
+    }
     $('db-sort').addEventListener('change', () => { dbState.page = 1; loadCurrentDbTab(); });
 
     $('db-prev-page').addEventListener('click', () => {
@@ -2007,7 +2159,44 @@
       }
     });
 
-    $('db-indicators-tbody').addEventListener('change', (e) => {
+    $('db-indicators-tbody').addEventListener('change', async (e) => {
+      const ruleDirSel = e.target.closest('[data-rule-dir-id]');
+      if (ruleDirSel) {
+        const rid = Number(ruleDirSel.dataset.ruleDirId);
+        const nextDir = ruleDirSel.value;
+        try {
+          await apiJson(`/api/direction-rules/${rid}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ direction: nextDir })
+          });
+          ruleDirSel.className = `db-dir-select dir-${nextDir}`;
+          await loadDirectionRules();
+          callbacks.onDataChanged();
+        } catch (err) {
+          window.alert(err.message);
+        }
+        return;
+      }
+      const indDirSel = e.target.closest('[data-ind-dir-id]');
+      if (indDirSel) {
+        const iid = Number(indDirSel.dataset.indDirId);
+        const nextDir = indDirSel.value;
+        try {
+          await apiJson(`/api/indicators/${iid}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ranking_preference: nextDir, sync_rule: true })
+          });
+          indDirSel.className = `db-dir-select dir-${nextDir}`;
+          const hit = dbState.indicators.find((x) => x.id === iid);
+          if (hit) hit.ranking_preference = nextDir;
+          callbacks.onDataChanged();
+        } catch (err) {
+          window.alert(err.message);
+        }
+        return;
+      }
       const fcb = e.target.closest('[data-sel-file]');
       if (fcb) {
         const fid = Number(fcb.dataset.selFile);
@@ -2050,6 +2239,36 @@
 
     // Main Table Delegated Actions
     $('db-indicators-tbody').addEventListener('click', async (e) => {
+      const editRuleBtn = e.target.closest('[data-edit-rule-name]');
+      if (editRuleBtn) {
+        const rid = Number(editRuleBtn.dataset.editRuleName);
+        const rObj = dbState.directionRules.find((x) => x.id === rid);
+        if (!rObj) return;
+        const nextName = window.prompt('Update indicator name for this direction rule:', rObj.name);
+        if (!nextName || !nextName.trim()) return;
+        try {
+          await apiJson(`/api/direction-rules/${rid}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: nextName.trim() })
+          });
+          await loadDirectionRules();
+          callbacks.onDataChanged();
+        } catch (err) {
+          window.alert(err.message);
+        }
+        return;
+      }
+      const delRuleBtn = e.target.closest('[data-delete-rule]');
+      if (delRuleBtn) {
+        const rid = Number(delRuleBtn.dataset.deleteRule);
+        const rObj = dbState.directionRules.find((x) => x.id === rid);
+        if (!rObj) return;
+        if (!window.confirm(`Delete direction rule for "${rObj.name}"?`)) return;
+        await apiJson(`/api/direction-rules/${rid}`, { method: 'DELETE' });
+        await loadDirectionRules();
+        return;
+      }
       const viewFileBtn = e.target.closest('[data-view-file]');
       if (viewFileBtn) {
         try {

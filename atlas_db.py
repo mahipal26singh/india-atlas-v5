@@ -242,6 +242,15 @@ CREATE TABLE IF NOT EXISTS indicator_column_mappings (
     UNIQUE(geo_type, column_norm)
 );
 
+CREATE TABLE IF NOT EXISTS indicator_direction_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    norm_key TEXT NOT NULL UNIQUE,
+    direction TEXT NOT NULL DEFAULT 'neutral' CHECK(direction IN ('higher_better', 'lower_better', 'neutral')),
+    source_note TEXT NOT NULL DEFAULT 'Final Mapping',
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS imports (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     filename TEXT NOT NULL,
@@ -1633,6 +1642,320 @@ def _ensure_indicator_columns(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE indicators ADD COLUMN variant_key TEXT NOT NULL DEFAULT ''")
 
 
+DEFAULT_INDICATOR_DIRECTION_RULES = [
+    ("All women aged 15–49 who are anaemic (%)", "lower_better"),
+    ("Children aged 6–59 months who are anaemic (<11.0 g/dl) (%)", "lower_better"),
+    ("Men aged 15–49 who are anaemic (<13.0 g/dl) (%)", "lower_better"),
+    ("Non-pregnant women aged 15–49 who are anaemic (<12.0 g/dl) (%)", "lower_better"),
+    ("Pregnant women aged 15–49 who are anaemic (<11.0 g/dl) (%)", "lower_better"),
+    ("All women aged 15–19 who are anaemic (%)", "lower_better"),
+    ("Men aged 15–19 who are anaemic (<13.0 g/dl) (%)", "lower_better"),
+    ("Blood sugar level - high (141-160 mg/dl) among men aged 15+ (%)", "lower_better"),
+    ("Blood sugar level - high or very high (>140 mg/dl) or taking medicine to control blood sugar level among men aged 15+ (%)", "lower_better"),
+    ("Blood sugar level - very high (>160 mg/dl) among men aged 15+ (%)", "lower_better"),
+    ("Blood sugar level - high (141-160 mg/dl) among women aged 15+ (%)", "lower_better"),
+    ("Blood sugar level - high or very high (>140 mg/dl) or taking medicine to control blood sugar level among women aged 15+ (%)", "lower_better"),
+    ("Blood sugar level - very high (>160 mg/dl) among women aged 15+ (%)", "lower_better"),
+    ("Blood sugar level - high (>140 mg/dl) among men (%)", "lower_better"),
+    ("Blood sugar level - very high (>160 mg/dl) among men (%)", "lower_better"),
+    ("Blood sugar level - high (>140 mg/dl) among women (%)", "lower_better"),
+    ("Blood sugar level - very high (>160 mg/dl) among women (%)", "lower_better"),
+    ("Men aged 15–49 who ever used the internet (%)", "higher_better"),
+    ("Men aged 15–49 with 10 or more years of schooling (%)", "higher_better"),
+    ("Women aged 15–49 who ever used the internet (%)", "higher_better"),
+    ("Women aged 15–49 with 10 or more years of schooling (%)", "higher_better"),
+    ("Men aged 15–49 who are literate (%)", "higher_better"),
+    ("Women aged 15–49 who are literate (%)", "higher_better"),
+    ("Breastfeeding children age 6–23 months receiving an adequate diet (%)", "higher_better"),
+    ("Children aged 6–8 months receiving solid or semi-solid food and breastmilk (%)", "higher_better"),
+    ("Children under 5 who are overweight (weight-for-height) (%)", "lower_better"),
+    ("Children under 5 who are severely wasted (weight-for-height) (%)", "lower_better"),
+    ("Children under 5 who are stunted (height-for-age) (%)", "lower_better"),
+    ("Children under 5 who are underweight (weight-for-age) (%)", "lower_better"),
+    ("Children under 5 who are wasted (weight-for-height) (%)", "lower_better"),
+    ("Children under 3 breastfed within one hour of birth (%)", "higher_better"),
+    ("Children under 6 months currently breastfeeding (%)", "higher_better"),
+    ("Children under 6 months exclusively breastfed (%)", "higher_better"),
+    ("Children under 6 months exclusively breastfed or breastfeeding and consuming plain water/other milk only (%)", "higher_better"),
+    ("Non-breastfeeding children age 6–23 months receiving an adequate diet (%)", "higher_better"),
+    ("Total children age 6–23 months receiving an adequate diet (%)", "higher_better"),
+    ("Children aged 12–23 months fully vaccinated based on information from either vaccination card or mother's recall (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of DPT vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of hepatitis B vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of polio vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received BCG (%)", "higher_better"),
+    ("Children aged 12–23 months who received the first dose of measles-containing vaccine (MCV) (%)", "higher_better"),
+    ("Children aged 12–23 months who received most of their vaccinations in a private health facility (%)", "higher_better"),
+    ("Children aged 12–23 months who received most of their vaccinations in a public health facility (%)", "higher_better"),
+    ("Children aged 9–59 months who received a vitamin A dose in the last 6 months (%)", "higher_better"),
+    ("Children aged 12–23 months fully vaccinated based on information from vaccination card only (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of pentavalent vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of rotavirus vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received any vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received birth dose of hepatitis B vaccine (%)", "higher_better"),
+    ("Children aged 24–35 months who received a second dose of measles-containing vaccine (MCV) (%)", "higher_better"),
+    ("Children aged 9–35 months who received a vitamin A dose in the last 6 months (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of penta or DPT vaccine (%)", "higher_better"),
+    ("Children aged 12–23 months who received 3 doses of penta or hepatitis B vaccine (%)", "higher_better"),
+    ("Any contraceptive method use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Any modern contraceptive method use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Any traditional contraceptive method use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Condom use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Female sterilization use among currently married women aged 15–49 (%)", "higher_better"),
+    ("IUD/PPIUD use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Male sterilization use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Pill use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Injectables use among currently married women aged 15–49 (%)", "higher_better"),
+    ("Births in a public health facility that were delivered by caesarean section (%)", "neutral"),
+    ("Home deliveries conducted by skilled health personnel (% of total deliveries)", "neutral"),
+    ("Home births conducted by skilled health personnel (%)", "neutral"),
+    ("Births attended by skilled health personnel (%)", "higher_better"),
+    ("Caesarean-section deliveries (%)", "neutral"),
+    ("Births in a private health facility that were delivered by caesarean section (%)", "neutral"),
+    ("Institutional births (%)", "higher_better"),
+    ("Institutional births in public facilities (%)", "higher_better"),
+    ("Ever-married women age 18–49 who ever experienced spousal violence (%)", "lower_better"),
+    ("Ever-married women age 18–49 who experienced physical violence during any pregnancy (%)", "lower_better"),
+    ("Young women age 18–29 who experienced sexual violence by age 18 (%)", "lower_better"),
+    ("Ever-married women aged 15–49 who ever experienced spousal violence (%)", "lower_better"),
+    ("Ever-married women aged 15–49 who experienced violence during any pregnancy (%)", "lower_better"),
+    ("Elevated blood pressure (systolic ≥140 and/or diastolic ≥90 mmHg) or taking medication among men aged 15+ (%)", "lower_better"),
+    ("Mildly elevated blood pressure (systolic 140–159 and/or diastolic 90–99 mmHg) among men aged 15+ (%)", "lower_better"),
+    ("Moderately or severely elevated blood pressure (systolic ≥160 and/or diastolic ≥100 mmHg) among men aged 15+ (%)", "lower_better"),
+    ("Elevated blood pressure (systolic ≥140 and/or diastolic ≥90 mmHg) or taking medication among women aged 15+ (%)", "lower_better"),
+    ("Mildly elevated blood pressure (systolic 140–159 and/or diastolic 90–99 mmHg) among women aged 15+ (%)", "lower_better"),
+    ("Moderately or severely elevated blood pressure (systolic ≥160 and/or diastolic ≥100 mmHg) among women aged 15+ (%)", "lower_better"),
+    ("Moderately high blood pressure (systolic 160–179 and/or diastolic 100–109 mmHg) among men (%)", "lower_better"),
+    ("Mildly elevated blood pressure (systolic 140–159 and/or diastolic 90–99 mmHg) among men (%)", "lower_better"),
+    ("Very high blood pressure (systolic ≥180 and/or diastolic ≥110 mmHg) among men (%)", "lower_better"),
+    ("Moderately high blood pressure (systolic 160–179 and/or diastolic 100–109 mmHg) among women (%)", "lower_better"),
+    ("Mildly elevated blood pressure (systolic 140–159 and/or diastolic 90–99 mmHg) among women (%)", "lower_better"),
+    ("Very high blood pressure (systolic ≥180 and/or diastolic ≥110 mmHg) among women (%)", "lower_better"),
+    ("Infant mortality rate (per 1,000 live births)", "lower_better"),
+    ("Neonatal mortality rate (per 1,000 live births)", "lower_better"),
+    ("Under-five mortality rate (per 1,000 live births)", "lower_better"),
+    ("Men aged 15–49 with comprehensive knowledge of HIV/AIDS (%)", "higher_better"),
+    ("Men aged 15–49 who know consistent condom use reduces the chance of HIV/AIDS (%)", "higher_better"),
+    ("Women aged 15–49 with comprehensive knowledge of HIV/AIDS (%)", "higher_better"),
+    ("Women aged 15–49 who know consistent condom use reduces the chance of HIV/AIDS (%)", "higher_better"),
+    ("Adolescent fertility rate (women aged 15–49)", "lower_better"),
+    ("Adolescent fertility rate (women aged 15–19)", "lower_better"),
+    ("Men aged 25–29 married before age 21 years (%)", "lower_better"),
+    ("Total fertility rate (children per woman)", "lower_better"),
+    ("Women aged 15-19 years who were already mothers or pregnant (%)", "lower_better"),
+    ("Women aged 20–24 married before age 18 years (%)", "lower_better"),
+    ("Mothers consuming iron–folic acid for 100 days or more during pregnancy (%)", "higher_better"),
+    ("Mothers consuming iron–folic acid for 180 days or more during pregnancy (%)", "higher_better"),
+    ("Mothers receiving an antenatal check-up in the first trimester (%)", "higher_better"),
+    ("Mothers receiving any antenatal care (%)", "higher_better"),
+    ("Mothers receiving at least 4 antenatal care visits (%)", "higher_better"),
+    ("Mothers receiving full antenatal care (%)", "higher_better"),
+    ("Mothers receiving Janani Suraksha Yojana (JSY) assistance for institutional births (%)", "higher_better"),
+    ("Last births protected against neonatal tetanus (%)", "higher_better"),
+    ("Registered pregnancies with a Mother and Child Protection (MCP) card (%)", "higher_better"),
+    ("Home-born children taken to a health facility for a check-up within 24 hours of birth (%)", "higher_better"),
+    ("Children receiving postnatal care from a doctor/nurse/LHV/ANM/midwife/other health personnel within 2 days of delivery (%)", "higher_better"),
+    ("Mothers receiving postnatal care from a doctor/nurse/LHV/ANM/midwife/other health personnel within 2 days of delivery (%)", "higher_better"),
+    ("Children receiving a health check within 2 days of birth from a doctor/nurse/LHV/ANM/midwife/other health personnel (%)", "higher_better"),
+    ("Average out-of-pocket expenditure per delivery in a public health facility (Rs.)", "lower_better"),
+    ("Men aged 15–49 overweight or obese (BMI ≥25.0 kg/m²) (%)", "lower_better"),
+    ("Men aged 15–49 whose BMI is below normal (BMI <18.5 kg/m²) (%)", "lower_better"),
+    ("Men aged 15–49 with high-risk waist-to-hip ratio (≥0.90) (%)", "lower_better"),
+    ("Women aged 15–49 overweight or obese (BMI ≥25.0 kg/m²) (%)", "lower_better"),
+    ("Women aged 15–49 whose BMI is below normal (BMI <18.5 kg/m²) (%)", "lower_better"),
+    ("Women aged 15–49 with high-risk waist-to-hip ratio (≥0.85) (%)", "lower_better"),
+    ("Children under 5 whose birth was registered with the civil authority (%)", "higher_better"),
+    ("Deaths in the last 3 years registered with the civil authority (%)", "higher_better"),
+    ("Households using clean fuel for cooking (%)", "higher_better"),
+    ("Households using an improved sanitation facility (%)", "higher_better"),
+    ("Population in households using an improved sanitation facility (%)", "higher_better"),
+    ("Households with an improved drinking-water source (%)", "higher_better"),
+    ("Population living in households with an improved drinking-water source (%)", "higher_better"),
+    ("Households with a member covered by health insurance/financing (%)", "higher_better"),
+    ("Households with electricity (%)", "higher_better"),
+    ("Population in households with electricity (%)", "higher_better"),
+    ("Females aged 6+ who ever attended school (%)", "higher_better"),
+    ("Sex ratio at birth for children born in the last 5 years (females per 1,000 males)", "higher_better"),
+    ("Sex ratio of the total population (females per 1,000 males)", "higher_better"),
+    ("Children aged 2-4 years attending preschool (%)", "higher_better"),
+    ("Children aged 5 years who attended pre-primary school in 2019-20 (%)", "higher_better"),
+    ("Households using iodized salt (%)", "higher_better"),
+    ("Households with a usual female member owning a house and/or land (%)", "higher_better"),
+    ("Women aged 15–49 owning a house and/or land (alone or jointly) (%)", "higher_better"),
+    ("Households with a member having a bank/post office account (%)", "higher_better"),
+    ("Population aged 60+ years (%)", "neutral"),
+    ("Population under age 15 (%)", "neutral"),
+    ("Population under 5 years (%)", "neutral"),
+    ("Women using family planning ever told about side effects of their current method (%)", "higher_better"),
+    ("Female non-users ever talked to by a health worker about family planning (%)", "higher_better"),
+    ("Men aged 15+ consuming alcohol (%)", "lower_better"),
+    ("Men aged 15+ using any tobacco (%)", "lower_better"),
+    ("Women aged 15+ consuming alcohol (%)", "lower_better"),
+    ("Women aged 15+ using any tobacco (%)", "lower_better"),
+    ("Men aged 15–49 consuming alcohol (%)", "lower_better"),
+    ("Men aged 15–49 using any tobacco (%)", "lower_better"),
+    ("Women aged 15–49 consuming alcohol (%)", "lower_better"),
+    ("Women aged 15–49 using any tobacco (%)", "lower_better"),
+    ("Men aged 15–49 who tried to quit tobacco in the past 12 months (%)", "higher_better"),
+    ("Women aged 15–49 who tried to quit tobacco in the past 12 months (%)", "higher_better"),
+    ("Children with diarrhoea taken to a health facility or provider (preceding 2 weeks) (%)", "higher_better"),
+    ("Children with diarrhoea who received oral rehydration salts (ORS) (preceding 2 weeks) (%)", "higher_better"),
+    ("Children with diarrhoea who received zinc (preceding 2 weeks) (%)", "higher_better"),
+    ("Children with fever or ARI symptoms taken to a health facility or provider (preceding 2 weeks) (%)", "higher_better"),
+    ("Diarrhoea prevalence in the 2 weeks before the survey (%)", "lower_better"),
+    ("Severe diarrhoea prevalence in the 2 weeks before the survey (%)", "lower_better"),
+    ("Acute respiratory infection (ARI) symptoms prevalence in the 2 weeks before the survey (%)", "lower_better"),
+    ("Total unmet need for family planning among currently married women aged 15–49 (%)", "lower_better"),
+    ("Unmet need for limiting among currently married women aged 15–49 (%)", "lower_better"),
+    ("Unmet need for spacing among currently married women aged 15–49 (%)", "lower_better"),
+    ("Women aged 15–49 who ever had a breast examination (%)", "higher_better"),
+    ("Women aged 15–49 who ever had a cervical examination (%)", "higher_better"),
+    ("Women aged 15–49 who ever had an oral cavity examination (%)", "higher_better"),
+    ("Women aged 30–49 who ever had a breast cancer examination (%)", "higher_better"),
+    ("Women aged 30–49 who ever had a cervical cancer screening (%)", "higher_better"),
+    ("Women aged 30–49 who ever had an oral cancer examination (%)", "higher_better"),
+    ("Men aged 30–49 who ever had an oral cancer examination (%)", "higher_better"),
+    ("Currently married women aged 15–49 participating in three household decisions (%)", "higher_better"),
+    ("Currently married women aged 15–49 participating in household decisions (%)", "higher_better"),
+    ("Women aged 15–24 using hygienic menstrual protection (%)", "higher_better"),
+    ("Women aged 15–49 having and using a bank or savings account (%)", "higher_better"),
+    ("Women aged 15–49 having and using a mobile phone (%)", "higher_better"),
+    ("Women aged 15–49 who worked in the last 12 months and were paid in cash (%)", "higher_better"),
+]
+
+
+def normalize_ranking_preference(val: str) -> str:
+    s = clean_str(val).lower()
+    if s in ("lower_better", "higher is bad", "bad", "lower", "lower_good"):
+        return "lower_better"
+    if s in ("neutral", "none", "both", "neither", ""):
+        return "neutral" if s != "" else "higher_better"
+    if s in ("higher_better", "higher is good", "good", "higher", "higher_good"):
+        return "higher_better"
+    return "higher_better"
+
+
+def normalize_direction_key(name: str) -> str:
+    s = clean_str(name)
+    s = re.sub(r"\s+\((?:total|urban|rural)\)\s*$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"^(?:total|urban|rural)\s+", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"([A-Za-z\)])\s*[,\+]?\s*\d{1,2}\s*(\(%\))", r"\1 \2", s)
+    s = re.sub(r"\+\s*(\(%\))", r" \1", s)
+    s = re.sub(r"\(%\)", " ", s)
+    return norm_text(s)
+
+
+def _strip_direction_qualifiers(norm_key: str) -> str:
+    s = norm_key
+    s = re.sub(r"\bkg m\s*2\b", "kg m", s)
+    s = re.sub(r"\(\s*bmi\s*\)\s*", " ", s)
+    s = re.sub(r"\bbmi\s+bmi\b", "bmi", s)
+    s = re.sub(r"\buse\s+among\s+currently\s+married\s+women(?:\s+aged?\s+\d+(?:\s+\d+)?)?\b", "", s)
+    s = re.sub(r"\bamong\s+currently\s+married\s+women(?:\s+aged?\s+\d+(?:\s+\d+)?)?\b", "", s)
+    s = re.sub(r"\bamong\s+(?:men|women)\s+aged?\s+15\b", "", s)
+    s = re.sub(r"\b(?:men|women)\s+aged?\s+15\s+49\b", lambda m: m.group(0).split()[0], s)
+    s = re.sub(r"\b(?:men|women)\s+age\s+18\s+49\b", lambda m: m.group(0).split()[0], s)
+    s = re.sub(r"\baged?\s+15\s+49\b", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def lookup_direction_for_name(conn: sqlite3.Connection, name: str):
+    nk = normalize_direction_key(name)
+    if not nk:
+        return None
+    row = conn.execute(
+        "SELECT direction FROM indicator_direction_rules WHERE norm_key = ?",
+        (nk,),
+    ).fetchone()
+    if row:
+        return row["direction"]
+
+    core = _strip_direction_qualifiers(nk)
+    if not core:
+        return None
+    all_rules = conn.execute("SELECT norm_key, direction FROM indicator_direction_rules").fetchall()
+    matched_dirs = set()
+    for r in all_rules:
+        if _strip_direction_qualifiers(r["norm_key"]) == core:
+            matched_dirs.add(r["direction"])
+    if len(matched_dirs) == 1:
+        return next(iter(matched_dirs))
+
+    # Truncated NFHS names in district datasets (e.g. missing trailing "within 2 days of delivery (%)")
+    if len(core) >= 35:
+        prefix_dirs = set()
+        for r in all_rules:
+            rc = _strip_direction_qualifiers(r["norm_key"])
+            if rc.startswith(core) or core.startswith(rc):
+                prefix_dirs.add(r["direction"])
+        if len(prefix_dirs) == 1:
+            return next(iter(prefix_dirs))
+    return None
+
+
+def upsert_direction_rule(conn: sqlite3.Connection, name: str, direction: str, source_note: str = "User") -> dict:
+    clean_name = clean_str(name)
+    if not clean_name:
+        raise ValueError("Indicator name cannot be empty.")
+    nk = normalize_direction_key(clean_name)
+    if not nk:
+        raise ValueError("Invalid indicator name.")
+    norm_dir = "neutral" if clean_str(direction).lower() in ("neutral", "none", "") else normalize_ranking_preference(direction)
+    ts = now_iso()
+    conn.execute(
+        """
+        INSERT INTO indicator_direction_rules (name, norm_key, direction, source_note, updated_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(norm_key) DO UPDATE SET
+            name = excluded.name,
+            direction = excluded.direction,
+            source_note = excluded.source_note,
+            updated_at = excluded.updated_at
+        """,
+        (clean_name, nk, norm_dir, clean_str(source_note) or "User", ts),
+    )
+    row = conn.execute("SELECT * FROM indicator_direction_rules WHERE norm_key = ?", (nk,)).fetchone()
+    sync_indicator_directions_from_rules(conn)
+    return dict(row)
+
+
+def sync_indicator_directions_from_rules(conn: sqlite3.Connection) -> int:
+    rows = conn.execute("SELECT id, name, variant_group, ranking_preference FROM indicators").fetchall()
+    updated = 0
+    ts = now_iso()
+    for r in rows:
+        target_dir = lookup_direction_for_name(conn, r["variant_group"] or r["name"])
+        if target_dir is None and r["variant_group"]:
+            target_dir = lookup_direction_for_name(conn, r["name"])
+        if target_dir and target_dir != (r["ranking_preference"] or "higher_better"):
+            conn.execute(
+                "UPDATE indicators SET ranking_preference = ?, updated_at = ? WHERE id = ?",
+                (target_dir, ts, r["id"]),
+            )
+            updated += 1
+    return updated
+
+
+def _seed_and_sync_direction_rules(conn: sqlite3.Connection) -> None:
+    ts = now_iso()
+    for raw_name, dir_val in DEFAULT_INDICATOR_DIRECTION_RULES:
+        nk = normalize_direction_key(raw_name)
+        if not nk:
+            continue
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO indicator_direction_rules (name, norm_key, direction, source_note, updated_at)
+            VALUES (?, ?, ?, 'Final Mapping', ?)
+            """,
+            (raw_name, nk, dir_val, ts),
+        )
+    applied = conn.execute("SELECT value FROM db_meta WHERE key = 'direction_rules_v1'").fetchone()
+    if not applied:
+        sync_indicator_directions_from_rules(conn)
+        conn.execute("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('direction_rules_v1', '1')")
+
+
 def init_db(db_path: Path = None) -> None:
     target = db_path or DB_PATH
     _migrate_schema_for_assembly(target)
@@ -1648,6 +1971,7 @@ def init_db(db_path: Path = None) -> None:
         _sync_constituencies_if_needed(conn)
         _sync_constituencies_pre2008_if_needed(conn)
         _sync_assembly_if_needed(conn)
+        _seed_and_sync_direction_rules(conn)
 
 
 def verify_and_validate_backup(candidate_path: Path) -> dict:

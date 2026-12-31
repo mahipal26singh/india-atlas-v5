@@ -2249,12 +2249,13 @@ def analyze_and_preview_import(
                     suffix += 1
                 used_indicator_slugs.add((geo_type, final_slug, spec["data_type"]))
 
+                auto_dir = db.lookup_direction_for_name(conn, spec.get("variant_group") or ind_name_final) or "higher_better"
                 cur = conn.execute(
                     """
                     INSERT INTO indicators (
                         slug, name, short_name, category_id, geo_type, data_type, unit,
-                        default_source, display_format, variant_group, variant_key, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        default_source, display_format, ranking_preference, variant_group, variant_key, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(geo_type, slug, data_type) DO UPDATE SET updated_at = excluded.updated_at
                     """,
                     (
@@ -2267,6 +2268,7 @@ def analyze_and_preview_import(
                         spec["unit"],
                         source_name,
                         spec.get("display_format", "auto"),
+                        auto_dir,
                         spec.get("variant_group", ""),
                         spec.get("variant_key", ""),
                         ts,
@@ -2548,16 +2550,18 @@ def migrate_legacy_datasets(
             cat_id = cat_row["id"] if cat_row else None
 
             slug = db.indicator_slug(ind_name)
+            auto_dir = db.lookup_direction_for_name(conn, ind_name) or "higher_better"
             conn.execute(
                 """
                 INSERT INTO indicators (
                     slug, name, category_id, geo_type, data_type, unit,
-                    default_source, color_scheme, category_colors_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    default_source, ranking_preference, color_scheme, category_colors_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(geo_type, slug, data_type) DO UPDATE SET updated_at = excluded.updated_at
                 """,
                 (
                     slug, ind_name, cat_id, geo_type, data_type, unit, source_str,
+                    auto_dir,
                     ds.get("scheme") or "teal",
                     json.dumps(ds.get("categoryColors")) if ds.get("categoryColors") else None,
                     ts, ts,

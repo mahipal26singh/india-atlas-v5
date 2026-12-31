@@ -337,6 +337,101 @@ def api_delete_alias(alias_id: int):
         return jsonify({"deleted": True})
 
 
+# ---------- Indicator Direction Rules (Higher is Good / Higher is Bad / Neutral) ----------
+@app.route("/api/direction-rules", methods=["GET"])
+def api_list_direction_rules():
+    search = db.clean_str(request.args.get("search", "")).lower()
+    direction = db.clean_str(request.args.get("direction", "")).lower()
+    sort_by = db.clean_str(request.args.get("sort", "name_asc"))
+
+    where = ["1=1"]
+    params = []
+    if search:
+        where.append("(LOWER(name) LIKE ? OR LOWER(norm_key) LIKE ?)")
+        params.extend([f"%{search}%", f"%{search}%"])
+    if direction in ("higher_better", "lower_better", "neutral"):
+        where.append("direction = ?")
+        params.append(direction)
+
+    order_sql = "updated_at DESC, name ASC" if sort_by == "updated_desc" else "name ASC"
+    with db.db_session() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM indicator_direction_rules WHERE {' AND '.join(where)} ORDER BY {order_sql}",
+            params,
+        ).fetchall()
+        ind_rows = conn.execute("SELECT name, variant_group FROM indicators").fetchall()
+        live_by_nk = {}
+        for ir in ind_rows:
+            nk = db.normalize_direction_key(ir["variant_group"] or ir["name"])
+            if nk:
+                live_by_nk[nk] = live_by_nk.get(nk, 0) + 1
+            nk2 = db.normalize_direction_key(ir["name"])
+            if nk2 and nk2 != nk:
+                live_by_nk[nk2] = live_by_nk.get(nk2, 0) + 1
+
+        counts_rows = conn.execute(
+            "SELECT direction, COUNT(*) AS c FROM indicator_direction_rules GROUP BY direction"
+        ).fetchall()
+        counts = {r["direction"]: r["c"] for r in counts_rows}
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["live_matches"] = live_by_nk.get(r["norm_key"], 0)
+            items.append(d)
+        return jsonify({"items": items, "total": len(items), "counts": counts})
+
+
+@app.route("/api/direction-rules", methods=["POST"])
+def api_upsert_direction_rule():
+    data = request.get_json(silent=True) or {}
+    name = db.clean_str(data.get("name", ""))
+    direction = db.clean_str(data.get("direction", "neutral")).lower()
+    if not name:
+        return _json_error("Indicator name is required.")
+    if direction not in ("higher_better", "lower_better", "neutral", "none"):
+        return _json_error("Direction must be higher_better, lower_better, or neutral.")
+    with db.db_session() as conn:
+        saved = db.upsert_direction_rule(conn, name, "neutral" if direction == "none" else direction, "Database UI")
+        return jsonify(saved), 201
+
+
+@app.route("/api/direction-rules/<int:rule_id>", methods=["PATCH"])
+def api_update_direction_rule(rule_id: int):
+    data = request.get_json(silent=True) or {}
+    with db.db_session() as conn:
+        row = conn.execute("SELECT * FROM indicator_direction_rules WHERE id = ?", (rule_id,)).fetchone()
+        if not row:
+            return _json_error("Direction rule not found.", 404)
+        new_name = db.clean_str(data.get("name", row["name"])) or row["name"]
+        new_dir = db.clean_str(data.get("direction", row["direction"])).lower()
+        if new_dir == "none":
+            new_dir = "neutral"
+        if new_dir not in ("higher_better", "lower_better", "neutral"):
+            return _json_error("Direction must be higher_better, lower_better, or neutral.")
+        new_nk = db.normalize_direction_key(new_name)
+        conn.execute(
+            """
+            UPDATE indicator_direction_rules
+            SET name = ?, norm_key = ?, direction = ?, source_note = 'Edited', updated_at = ?
+            WHERE id = ?
+            """,
+            (new_name, new_nk, new_dir, db.now_iso(), rule_id),
+        )
+        db.sync_indicator_directions_from_rules(conn)
+        updated = conn.execute("SELECT * FROM indicator_direction_rules WHERE id = ?", (rule_id,)).fetchone()
+        return jsonify(dict(updated))
+
+
+@app.route("/api/direction-rules/<int:rule_id>", methods=["DELETE"])
+def api_delete_direction_rule(rule_id: int):
+    with db.db_session() as conn:
+        row = conn.execute("SELECT id FROM indicator_direction_rules WHERE id = ?", (rule_id,)).fetchone()
+        if not row:
+            return _json_error("Direction rule not found.", 404)
+        conn.execute("DELETE FROM indicator_direction_rules WHERE id = ?", (rule_id,))
+        return jsonify({"deleted": True})
+
+
 # ---------- Global Category Colors ----------
 def _norm_cat_key(label: str) -> str:
     s = db.clean_str(label).lower().replace("&", " and ")
@@ -492,7 +587,7 @@ def _serialize_indicator_row(conn, r, state_canon: str = "") -> dict:
         "default_source": r["default_source"],
         "description": r["description"],
         "display_format": r["display_format"],
-        "ranking_preference": r["ranking_preference"],
+        "ranking_preference": "neutral" if r["ranking_preference"] == "none" else (r["ranking_preference"] or "higher_better"),
         "color_scheme": r["color_scheme"],
         "custom_stops": json.loads(r["custom_stops_json"]) if r["custom_stops_json"] else None,
         "category_colors": json.loads(r["category_colors_json"]) if r["category_colors_json"] else None,
@@ -516,6 +611,7 @@ def api_list_indicators():
     category_id = request.args.get("category_id", "")
     geo_type = request.args.get("geo_type", "")
     data_type = request.args.get("data_type", "")
+    direction = db.clean_str(request.args.get("direction", "")).lower()
     sort_by = request.args.get("sort", "updated_desc")
 
     where = ["1=1"]
@@ -532,6 +628,11 @@ def api_list_indicators():
     if data_type:
         where.append("i.data_type = ?")
         params.append(data_type)
+    if direction == "neutral":
+        where.append("i.ranking_preference IN ('neutral', 'none')")
+    elif direction in ("higher_better", "lower_better"):
+        where.append("i.ranking_preference = ?")
+        params.append(direction)
 
     order_map = {
         "name_asc": "i.name ASC",
@@ -672,6 +773,12 @@ def api_update_indicator(ind_id: int):
         if "weight_indicator_id" in data:
             weight_id = int(data["weight_indicator_id"]) if data["weight_indicator_id"] else None
 
+        new_pref = data.get("ranking_preference", row["ranking_preference"])
+        if new_pref == "none":
+            new_pref = "neutral"
+        if new_pref not in ("higher_better", "lower_better", "neutral"):
+            new_pref = row["ranking_preference"] or "higher_better"
+
         conn.execute(
             """
             UPDATE indicators SET
@@ -692,7 +799,7 @@ def api_update_indicator(ind_id: int):
                 data.get("default_source", row["default_source"]),
                 data.get("description", row["description"]),
                 data.get("display_format", row["display_format"]),
-                data.get("ranking_preference", row["ranking_preference"]),
+                new_pref,
                 data.get("color_scheme", row["color_scheme"]),
                 custom_stops_json,
                 cat_colors_json,
@@ -701,6 +808,9 @@ def api_update_indicator(ind_id: int):
                 ind_id,
             ),
         )
+        if "ranking_preference" in data and data.get("sync_rule", True):
+            rule_name = (row["variant_group"] if "variant_group" in row.keys() and row["variant_group"] else "") or name
+            db.upsert_direction_rule(conn, rule_name, new_pref, "Edited")
 
         # Convert existing observation representations if switching between numeric and text types
         if new_dtype != row["data_type"]:

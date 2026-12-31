@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>India Atlas — Geographic Database</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="styles.css?v=8.9" />
+  <link rel="stylesheet" href="styles.css?v=9.3" />
 </head>
 <body>
   <div class="app-shell">
@@ -640,6 +640,7 @@
           <div class="segmented" id="db-mode-toggle" role="group" aria-label="Database view mode">
             <button type="button" class="seg-btn active" data-db-mode="files">Uploaded Files</button>
             <button type="button" class="seg-btn" data-db-mode="indicators">Indicators</button>
+            <button type="button" class="seg-btn" data-db-mode="directions">Direction Rules</button>
           </div>
           <input type="search" id="db-search" placeholder="Search uploaded file..." aria-label="Search database" />
           <select id="db-filter-category" class="hidden" aria-label="Filter by category">
@@ -659,12 +660,30 @@
             <option value="descriptive">Descriptive / Static</option>
             <option value="historical">Historical Records</option>
           </select>
+          <select id="db-filter-direction" class="hidden" aria-label="Filter by direction">
+            <option value="">All Directions</option>
+            <option value="higher_better">Higher is Good</option>
+            <option value="lower_better">Higher is Bad</option>
+            <option value="neutral">Neutral</option>
+          </select>
           <select id="db-sort" aria-label="Sort items">
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
             <option value="name_asc">File Name (A &ndash; Z)</option>
             <option value="rows_desc">Most Rows</option>
           </select>
+          <button type="button" class="btn btn-sm btn-primary hidden" id="db-add-direction-btn">+ Add Rule</button>
+        </div>
+
+        <div class="db-card db-dir-add-bar hidden" id="db-dir-add-bar">
+          <input type="text" id="db-new-rule-name" placeholder="Indicator name (e.g. Under-five mortality rate (per 1,000 live births))" aria-label="New indicator rule name" />
+          <select id="db-new-rule-dir" aria-label="New indicator direction">
+            <option value="higher_better">Higher is Good</option>
+            <option value="lower_better">Higher is Bad</option>
+            <option value="neutral">Neutral (Both / Neither)</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-primary" id="db-save-new-rule-btn">Save Rule</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="db-cancel-new-rule-btn">Cancel</button>
         </div>
 
         <!-- Main Database Table (Uploaded Files by default, or Indicators) -->
@@ -963,11 +982,11 @@
             <input type="text" id="metric-source" placeholder="e.g. Census 2011, NFHS-5" />
           </div>
           <div class="form-row">
-            <label for="metric-ranking">Ranking Preference</label>
+            <label for="metric-ranking">Indicator Direction (Good / Bad / Neutral)</label>
             <select id="metric-ranking">
-              <option value="higher_better">Higher is #1</option>
-              <option value="lower_better">Lower is #1</option>
-              <option value="none">No ranking</option>
+              <option value="higher_better">Higher is Good</option>
+              <option value="lower_better">Higher is Bad</option>
+              <option value="neutral">Neutral (Neither Good/Bad)</option>
             </select>
           </div>
         </div>
@@ -1178,7 +1197,7 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="data/assembly_meta.js?v=1.1"></script>
-  <script src="db_ui.js?v=5.5"></script>
-  <script src="app.js?v=10.7"></script>
+  <script src="db_ui.js?v=5.6"></script>
+  <script src="app.js?v=11.2"></script>
 </body>
 </html>
