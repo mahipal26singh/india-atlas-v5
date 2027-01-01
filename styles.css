@@ -10001,6 +10001,13 @@ html[data-theme="light"] .is-neu-b { color: #6d28d9; }
   transition: transform 0.12s ease;
 }
 
+.ianv2-reg-dot.is-dist {
+  width: 6px;
+  height: 6px;
+  border-width: 1px;
+  opacity: 0.78;
+}
+
 .ianv2-reg-dot.is-good,
 .ianv2-rc-dot.is-good { background: #10b981; }
 .ianv2-reg-dot.is-bad,

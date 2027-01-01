@@ -37,12 +37,13 @@
     }
   ];
 
-  let _neighborsCache = null;
-  let _neighborsFeatCount = 0;
+  const _neighborsCacheByMode = {};
+  const _neighborsFeatCountByMode = {};
   let _defOpenKey = '';
   let _aboutDsCacheKey = '';
   let _aboutDsCacheMap = null;
   let _districtsMetaRequested = false;
+  let _statesMetaRequested = false;
   const _attemptedLoads = new Set();
   const _pendingLoads = new Map();
   let _flushPendingScheduled = false;
@@ -211,13 +212,23 @@
     return hit || null;
   }
 
-  function extractSourceInfo(periodObj, ds) {
+  function extractSourceInfo(periodObj, ds, fallbackPeriodObj = null, fallbackDs = null) {
     const single = periodObj && typeof periodObj.source === 'string' ? periodObj.source.trim() : '';
     const pSources = periodObj && Array.isArray(periodObj.sources)
       ? periodObj.sources.map((s) => String(s || '').trim()).filter(Boolean)
       : [];
-    const raw = single || (pSources.length ? pSources.join(', ') : '') || String((ds && ds.defaultSource) || '').trim();
-    const url = (periodObj && periodObj.source_url) || (ds && ds.source_url) || '';
+    const fbSingle = fallbackPeriodObj && typeof fallbackPeriodObj.source === 'string' ? fallbackPeriodObj.source.trim() : '';
+    const fbSources = fallbackPeriodObj && Array.isArray(fallbackPeriodObj.sources)
+      ? fallbackPeriodObj.sources.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    const raw = single
+      || (pSources.length ? pSources.join(', ') : '')
+      || String((ds && ds.defaultSource) || '').trim()
+      || fbSingle
+      || (fbSources.length ? fbSources.join(', ') : '')
+      || String((fallbackDs && fallbackDs.defaultSource) || '').trim();
+    const url = (periodObj && periodObj.source_url) || (ds && ds.source_url)
+      || (fallbackPeriodObj && fallbackPeriodObj.source_url) || (fallbackDs && fallbackDs.source_url) || '';
     return {
       text: raw || 'Source not available',
       known: Boolean(raw),
@@ -225,42 +236,74 @@
     };
   }
 
-  function getPeriodNumericStates(periodObj, stateFeatures, fidFn) {
+  function getPeriodNumericPlaces(periodObj, features, mode, helpers) {
     if (!periodObj || !periodObj.values) return [];
     const rows = [];
-    (stateFeatures || []).forEach((f) => {
-      const fid = fidFn('states', f);
+    (features || []).forEach((f) => {
+      const fid = helpers.fidFn(mode, f);
       const raw = periodObj.values[fid];
       if (raw == null || raw === '') return;
       const n = Number(raw);
       if (!Number.isFinite(n)) return;
-      const nm = (f.properties && (f.properties.ST_NM || f.properties.name || f.properties.state)) || '';
-      rows.push({ fid, feat: f, name: nm, val: n });
+      const nm = helpers.featName(mode, f);
+      const parentState = mode === 'districts' && helpers.parentStateFn ? helpers.parentStateFn('districts', f) : '';
+      const stateCode = mode === 'districts' && helpers.stateCodeByNameFn ? helpers.stateCodeByNameFn(parentState) : '';
+      rows.push({ fid, feat: f, name: nm, parentState, stateCode, val: n });
     });
     return rows;
   }
 
-  function getPeriodsAscWithNationalOrState(ds, stateFid = null) {
-    const list = (ds && ds.series && Array.isArray(ds.series.periods)) ? ds.series.periods.slice() : [];
-    const filtered = list.filter((p) => p && p.label && p.label !== 'Static');
-    // Compare surveys only when indicator definition is consistent (single indicator_id shares ds.description)
-    filtered.sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
-    if (!stateFid) {
-      return filtered.filter((p) => p.national_value != null && Number.isFinite(Number(p.national_value)));
+  function resolveMatchedStateDs(ds, geoMode, stateDatasets, helpers, onNeedReload) {
+    if (geoMode !== 'districts' || !ds || !helpers.matchStateDs) return null;
+    if ((!stateDatasets || !stateDatasets.length) && helpers.ensureStatesReady) {
+      if (!_statesMetaRequested) {
+        _statesMetaRequested = true;
+        Promise.resolve(helpers.ensureStatesReady()).then(() => scheduleNeedReload(onNeedReload));
+      }
+      return null;
     }
-    return filtered.filter((p) => {
-      const v = p.values ? p.values[stateFid] : null;
-      return v != null && v !== '' && Number.isFinite(Number(v));
-    });
+    const stDs = helpers.matchStateDs(ds, stateDatasets || []);
+    if (stDs && !stDs.series) {
+      queueSeriesLoad(stDs, helpers, onNeedReload);
+    }
+    return stDs || null;
   }
 
-  // Fast O(V) spatial-grid border adjacency computed once from GeoJSON polygons
-  function getBorderingStateFeatures(targetFeat, stateFeatures, fidFn) {
-    if (!targetFeat || !Array.isArray(stateFeatures) || !stateFeatures.length) return [];
-    if (!_neighborsCache || _neighborsFeatCount !== stateFeatures.length) {
-      const cell = 0.025;
+  function getPeriodsAscWithNationalOrPlace(ds, placeFid = null, matchedStateDs = null, parentStateFid = '') {
+    const list = (ds && ds.series && Array.isArray(ds.series.periods)) ? ds.series.periods.slice() : [];
+    const filtered = list.filter((p) => p && p.label && p.label !== 'Static');
+    filtered.sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
+    if (placeFid) {
+      return filtered.filter((p) => {
+        const v = p.values ? p.values[placeFid] : null;
+        return v != null && v !== '' && Number.isFinite(Number(v));
+      });
+    }
+    if (parentStateFid && matchedStateDs && matchedStateDs.series) {
+      const stList = (matchedStateDs.series.periods || []).filter((p) => p && p.label && p.label !== 'Static')
+        .slice()
+        .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
+      return stList.filter((p) => {
+        const v = p.values ? p.values[parentStateFid] : null;
+        return v != null && v !== '' && Number.isFinite(Number(v));
+      }).map((p) => Object.assign({}, p, { national_value: p.values[parentStateFid] }));
+    }
+    const direct = filtered.filter((p) => p.national_value != null && Number.isFinite(Number(p.national_value)));
+    if (direct.length || !matchedStateDs || !matchedStateDs.series) return direct;
+    return (matchedStateDs.series.periods || [])
+      .filter((p) => p && p.label && p.label !== 'Static' && p.national_value != null && Number.isFinite(Number(p.national_value)))
+      .slice()
+      .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
+  }
+
+  // Fast O(V) spatial-grid border adjacency computed once per geoMode from GeoJSON polygons
+  function getBorderingFeatures(targetFeat, features, mode, fidFn) {
+    if (!targetFeat || !Array.isArray(features) || !features.length) return [];
+    const mKey = mode || 'states';
+    if (!_neighborsCacheByMode[mKey] || _neighborsFeatCountByMode[mKey] !== features.length) {
+      const cell = mKey === 'districts' ? 0.02 : 0.025;
       const stride = 100000;
-      const parsed = stateFeatures.map((f) => {
+      const parsed = features.map((f) => {
         const cells = new Set();
         const coords = [];
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -288,7 +331,7 @@
             }
           }
         }
-        return { fid: fidFn('states', f), feat: f, cells, coords, box: [minX, minY, maxX, maxY] };
+        return { fid: fidFn(mKey, f), feat: f, cells, coords, box: [minX, minY, maxX, maxY] };
       });
 
       const tol = cell * 1.6;
@@ -324,11 +367,11 @@
           }
         }
       }
-      _neighborsCache = map;
-      _neighborsFeatCount = stateFeatures.length;
+      _neighborsCacheByMode[mKey] = map;
+      _neighborsFeatCountByMode[mKey] = features.length;
     }
-    const tfid = fidFn('states', targetFeat);
-    return (_neighborsCache[tfid] || []).slice();
+    const tfid = fidFn(mKey, targetFeat);
+    return (_neighborsCacheByMode[mKey][tfid] || []).slice();
   }
 
   function buildDefinitionInnerHtml(ds) {
@@ -633,41 +676,77 @@
   }
 
   function buildNationalHtml(opts) {
-    const { ds, stateFeatures, stateDatasets, viewCtx, helpers, onNeedReload } = opts;
+    const {
+      ds,
+      geoMode = 'states',
+      allFeatures = [],
+      scopedFeatures = [],
+      stateScopeName = '',
+      stateFeatures = [],
+      stateDatasets = [],
+      viewCtx,
+      helpers,
+      onNeedReload
+    } = opts;
     if (!ds) {
-      return '<div class="detail-empty-box"><strong>No indicator selected</strong>Select an indicator above to view national details.</div>';
+      return '<div class="detail-empty-box"><strong>No indicator selected</strong>Select an indicator above to view details.</div>';
     }
+    const isDistricts = geoMode === 'districts';
+    const activeFeats = isDistricts ? (scopedFeatures.length ? scopedFeatures : allFeatures) : stateFeatures;
+    const matchedStateDs = resolveMatchedStateDs(ds, geoMode, stateDatasets, helpers, onNeedReload);
     const dir = getDir(ds);
     const isNeutral = dir === 'neutral';
     const isCat = ds.valueType === 'categorical';
     const periodLabel = ds.year || '';
     const periodObj = getPeriodObj(ds, periodLabel);
-    const srcInfo = extractSourceInfo(periodObj, ds);
-    const usedSources = [{ label: srcInfo.text, period: periodLabel, url: srcInfo.url, known: srcInfo.known }];
+    const stPeriodObj = matchedStateDs ? getPeriodObj(matchedStateDs, periodLabel) : null;
+    const srcInfo = extractSourceInfo(periodObj, ds, stPeriodObj, matchedStateDs);
 
-    const natRaw = periodObj ? periodObj.national_value : null;
-    const hasNat = natRaw != null && natRaw !== '' && (isCat || Number.isFinite(Number(natRaw)));
-    const natNum = (!isCat && hasNat) ? Number(natRaw) : null;
+    // Find parent state fid if Districts view is scoped to one state (e.g. Rajasthan)
+    let scopeStateFeat = null;
+    let scopeStateFid = '';
+    if (isDistricts && stateScopeName && helpers.canonStateFn) {
+      const targetSk = helpers.canonStateFn(stateScopeName);
+      scopeStateFeat = (stateFeatures || []).find((f) => helpers.canonStateFn(helpers.featName('states', f)) === targetSk) || null;
+      if (scopeStateFeat) scopeStateFid = helpers.fidFn('states', scopeStateFeat);
+    }
+
+    let refRaw = null;
+    let refLabel = 'India';
+    if (isDistricts && stateScopeName) {
+      refLabel = stateScopeName;
+      refRaw = (stPeriodObj && stPeriodObj.values && scopeStateFid) ? stPeriodObj.values[scopeStateFid] : null;
+    } else {
+      refRaw = periodObj && periodObj.national_value != null && periodObj.national_value !== ''
+        ? periodObj.national_value
+        : (stPeriodObj ? stPeriodObj.national_value : null);
+    }
+    const hasNat = refRaw != null && refRaw !== '' && (isCat || Number.isFinite(Number(refRaw)));
+    const natNum = (!isCat && hasNat) ? Number(refRaw) : null;
 
     const unitText = String(ds.unit || '').trim();
     const periodBadge = periodLabel && periodLabel !== 'Static' ? periodLabel : 'Static';
     const dirText = dirPlainLabel(dir);
-    const infoUI = renderInfoButtonAndBox(ds, `nat::${ds.id}`);
+    const infoUI = renderInfoButtonAndBox(ds, `nat::${geoMode}::${ds.id}`);
 
-    const stateRows = isCat ? [] : getPeriodNumericStates(periodObj, stateFeatures, helpers.fidFn);
+    const placeRows = isCat ? [] : getPeriodNumericPlaces(periodObj, activeFeats, geoMode, helpers);
     const covCnt = isCat
-      ? (viewCtx ? viewCtx.matched : getPeriodNumericStates(periodObj, stateFeatures, helpers.fidFn).length)
-      : stateRows.length;
+      ? (viewCtx ? viewCtx.matched : getPeriodNumericPlaces(periodObj, activeFeats, geoMode, helpers).length)
+      : placeRows.length;
+    const totalDenom = isDistricts
+      ? (stateScopeName ? activeFeats.length : (allFeatures.length || 733))
+      : 36;
+    const covNoun = isDistricts ? 'districts' : 'states and UTs';
 
-    // Trend + inline Headline change across surveys with national_value
+    // Trend + inline Headline change across surveys with national/scope reference value
     let trendHtml = '';
     let inlineChange = '';
-    const natPeriodsAsc = isCat ? [] : getPeriodsAscWithNationalOrState(ds, null);
-    if (!isCat && natPeriodsAsc.length >= 2) {
-      const curIdx = natPeriodsAsc.findIndex((p) => p.label === periodLabel);
-      const activeIdx = curIdx >= 0 ? curIdx : natPeriodsAsc.length - 1;
-      const curP = natPeriodsAsc[activeIdx];
-      const prevP = activeIdx > 0 ? natPeriodsAsc[activeIdx - 1] : null;
+    const refPeriodsAsc = isCat ? [] : getPeriodsAscWithNationalOrPlace(ds, null, matchedStateDs, scopeStateFid);
+    if (!isCat && refPeriodsAsc.length >= 2) {
+      const curIdx = refPeriodsAsc.findIndex((p) => p.label === periodLabel);
+      const activeIdx = curIdx >= 0 ? curIdx : refPeriodsAsc.length - 1;
+      const curP = refPeriodsAsc[activeIdx];
+      const prevP = activeIdx > 0 ? refPeriodsAsc[activeIdx - 1] : null;
       const delta = prevP ? Number(curP.national_value) - Number(prevP.national_value) : null;
       const ow = outcomeArrowAndWord(delta, dir, 'change');
       if (delta != null) {
@@ -675,25 +754,27 @@
         inlineChange = `<div class="idv2-hl-sub is-${ow.tone}">${chArrow} ${esc(fmtDiff(delta, ds, true, helpers))} since ${esc(prevP.label)}</div>`;
       }
       const svg = renderTrendLineSvg([{
-        label: 'India',
+        label: refLabel,
         color: '#14b8a6',
         dashed: false,
-        totalCols: natPeriodsAsc.length,
-        firstLabel: natPeriodsAsc[0].label,
-        lastLabel: natPeriodsAsc[natPeriodsAsc.length - 1].label,
-        pts: natPeriodsAsc.map((p, i) => ({ xIdx: i, label: p.label, val: Number(p.national_value) }))
+        totalCols: refPeriodsAsc.length,
+        firstLabel: refPeriodsAsc[0].label,
+        lastLabel: refPeriodsAsc[refPeriodsAsc.length - 1].label,
+        pts: refPeriodsAsc.map((p, i) => ({ xIdx: i, label: p.label, val: Number(p.national_value) }))
       }], ds, helpers);
       trendHtml = `
         <section class="idv2-block">
           <div class="idv2-sec-hdr">
-            <span class="idv2-sec-title">India Trend (${esc(natPeriodsAsc[0].label)}–${esc(natPeriodsAsc[natPeriodsAsc.length - 1].label)})</span>
+            <span class="idv2-sec-title">${esc(refLabel)} Trend (${esc(refPeriodsAsc[0].label)}–${esc(refPeriodsAsc[refPeriodsAsc.length - 1].label)})</span>
             ${delta != null ? `<span class="idv2-outcome is-${ow.tone}">${ow.arrow} ${esc(fmtDiff(delta, ds, true, helpers))} vs ${esc(prevP.label)} (${esc(ow.word)})</span>` : ''}
           </div>
           ${svg}
         </section>`;
     }
 
-    // 2. Headline (includes inline +/- change vs previous survey + coverage under Source)
+    const emptyNatMsg = (isDistricts && stateScopeName) ? `${stateScopeName} figure not recorded` : 'National figure not recorded';
+
+    // Headline
     const headlineHtml = `
       <section class="idv2-headline">
         <div class="idv2-hl-top">
@@ -702,7 +783,7 @@
         </div>
         ${infoUI.boxHtml}
         <div class="idv2-hl-val-row">
-          <strong class="idv2-hl-val ${hasNat ? '' : 'is-empty'}">${esc(hasNat ? fmtVal(natRaw, ds, helpers) : 'National figure not recorded')}</strong>
+          <strong class="idv2-hl-val ${hasNat ? '' : 'is-empty'}">${esc(hasNat ? fmtVal(refRaw, ds, helpers) : emptyNatMsg)}</strong>
           <div class="idv2-hl-badges">
             ${unitText && hasNat && unitText !== '%' ? `<span class="idv2-chip">${esc(unitText)}</span>` : ''}
             <span class="idv2-chip">${esc(periodBadge)}</span>
@@ -711,11 +792,13 @@
         </div>
         ${inlineChange}
         <div class="idv2-hl-source">Source: ${srcInfo.url ? `<a href="${esc(srcInfo.url)}" target="_blank" rel="noopener noreferrer">${esc(srcInfo.text)}</a>` : esc(srcInfo.text)}${periodLabel && periodLabel !== 'Static' ? `, ${esc(periodLabel)}` : ''}</div>
-        <div class="idv2-hl-coverage">Data for <strong>${covCnt}</strong> of 36 states and UTs</div>
+        <div class="idv2-hl-coverage">Data for <strong>${covCnt}</strong> of ${totalDenom} ${covNoun}</div>
       </section>`;
 
     if (isCat) {
-      const aboutRes = renderAboutPlaceBlock(stateDatasets, null, 'India', true, helpers, onNeedReload);
+      const aboutRes = (!isDistricts || !stateScopeName || scopeStateFid)
+        ? renderAboutPlaceBlock(stateDatasets, scopeStateFid || null, stateScopeName || 'India', !(isDistricts && scopeStateFid), helpers, onNeedReload)
+        : { html: '' };
       const cats = (viewCtx && Array.isArray(viewCtx.categories)) ? viewCtx.categories : [];
       const catHtml = cats.length ? `
         <section class="idv2-block">
@@ -723,24 +806,24 @@
           <div class="idv2-cat-list">${cats.slice(0, 8).map((c) => `
             <div class="idv2-bar-top">
               <span class="idv2-cat-lbl"><span class="idv2-dot" style="background:${esc((viewCtx.categoryColors && viewCtx.categoryColors[c.label]) || '#14b8a6')}"></span>${esc(c.label)}</span>
-              <strong>${c.count} states</strong>
+              <strong>${c.count} ${isDistricts ? 'districts' : 'states'}</strong>
             </div>`).join('')}
           </div>
         </section>` : '';
       return headlineHtml + catHtml + aboutRes.html;
     }
 
-    // State values for selected period
-    const orderedBestToWorst = stateRows.slice().sort((a, b) => (dir === 'lower_better' ? a.val - b.val : b.val - a.val));
-    const orderedDesc = stateRows.slice().sort((a, b) => b.val - a.val);
+    const orderedBestToWorst = placeRows.slice().sort((a, b) => (dir === 'lower_better' ? a.val - b.val : b.val - a.val));
+    const orderedDesc = placeRows.slice().sort((a, b) => b.val - a.val);
+    const fmtPlaceLabel = (r) => (isDistricts && !stateScopeName && r.stateCode) ? `${r.name}, ${r.stateCode}` : r.name;
 
-    // 4. States vs India
-    let vsIndiaBarHtml = '';
-    if (natNum != null && stateRows.length > 0) {
+    // Places vs India / State
+    let vsRefBarHtml = '';
+    if (natNum != null && placeRows.length > 0) {
       let betterOrAbove = 0;
       let worseOrBelow = 0;
       let equalCnt = 0;
-      stateRows.forEach((r) => {
+      placeRows.forEach((r) => {
         if (Math.abs(r.val - natNum) <= 1e-12) equalCnt++;
         else if (isNeutral) {
           if (r.val > natNum) betterOrAbove++;
@@ -754,17 +837,17 @@
       const totCmp = Math.max(1, betterOrAbove + worseOrBelow);
       const bPct = (betterOrAbove / totCmp) * 100;
       const wPct = (worseOrBelow / totCmp) * 100;
-      const leftWord = isNeutral ? 'above India' : 'better than India';
-      const rightWord = isNeutral ? 'below India' : 'worse than India';
-      vsIndiaBarHtml = `
+      const leftWord = isNeutral ? `above ${refLabel}` : `better than ${refLabel}`;
+      const rightWord = isNeutral ? `below ${refLabel}` : `worse than ${refLabel}`;
+      vsRefBarHtml = `
         <section class="idv2-block">
           <div class="idv2-sec-hdr">
-            <span class="idv2-sec-title">States vs India</span>
-            ${equalCnt ? `<span class="idv2-sec-note">${equalCnt} equal to India</span>` : ''}
+            <span class="idv2-sec-title">${isDistricts ? 'Districts' : 'States'} vs ${esc(refLabel)}</span>
+            ${equalCnt ? `<span class="idv2-sec-note">${equalCnt} equal to ${esc(refLabel)}</span>` : ''}
           </div>
           <div class="idv2-split-labels">
-            <span class="${isNeutral ? 'is-neu-a' : 'is-good'}"><strong>${betterOrAbove}</strong> ${leftWord}</span>
-            <span class="${isNeutral ? 'is-neu-b' : 'is-bad'}"><strong>${worseOrBelow}</strong> ${rightWord}</span>
+            <span class="${isNeutral ? 'is-neu-a' : 'is-good'}"><strong>${betterOrAbove}</strong> ${esc(leftWord)}</span>
+            <span class="${isNeutral ? 'is-neu-b' : 'is-bad'}"><strong>${worseOrBelow}</strong> ${esc(rightWord)}</span>
           </div>
           <div class="idv2-split-bar" aria-hidden="true">
             ${bPct > 0 ? `<span class="${isNeutral ? 'is-neu-a-bg' : 'is-good-bg'}" style="width:${bPct.toFixed(1)}%"></span>` : ''}
@@ -773,7 +856,7 @@
         </section>`;
     }
 
-    // 5. Spread
+    // Spread Across States / Districts
     let spreadHtml = '';
     if (orderedDesc.length >= 2) {
       const highR = orderedDesc[0];
@@ -782,26 +865,26 @@
       spreadHtml = `
         <section class="idv2-block">
           <div class="idv2-sec-hdr">
-            <span class="idv2-sec-title">Spread Across States</span>
+            <span class="idv2-sec-title">Spread Across ${isDistricts ? 'Districts' : 'States'}</span>
             <span class="idv2-sec-note">Gap: <strong>${esc(fmtGap(gap, ds, helpers))}</strong></span>
           </div>
           <div class="idv2-spread-row">
             <button type="button" class="idv2-state-pill" data-idv2-state="${esc(highR.fid)}">
-              <span class="idv2-sp-k">Highest · ${esc(highR.name)}</span>
+              <span class="idv2-sp-k">Highest · ${esc(fmtPlaceLabel(highR))}</span>
               <strong>${esc(fmtVal(highR.val, ds, helpers))}</strong>
             </button>
             <button type="button" class="idv2-state-pill" data-idv2-state="${esc(lowR.fid)}">
-              <span class="idv2-sp-k">Lowest · ${esc(lowR.name)}</span>
+              <span class="idv2-sp-k">Lowest · ${esc(fmtPlaceLabel(lowR))}</span>
               <strong>${esc(fmtVal(lowR.val, ds, helpers))}</strong>
             </button>
           </div>
         </section>`;
     }
 
-    // 6. Urban vs Rural
+    // Urban vs Rural (side-by-side cards if available)
     const urRes = renderUrbanRuralBlock(ds, periodLabel, null, true, helpers, onNeedReload);
 
-    // 7. Best 5 and Worst 5 (or Highest 5 / Lowest 5 if Neutral)
+    // Best 5 and Worst 5 (or Highest 5 / Lowest 5 if Neutral)
     let extremesHtml = '';
     if (orderedBestToWorst.length >= 2) {
       const top5 = orderedBestToWorst.slice(0, 5);
@@ -810,8 +893,8 @@
       const leftTitle = isNeutral ? 'Highest 5' : 'Best 5';
       const rightTitle = isNeutral ? 'Lowest 5' : 'Worst 5';
       const mkBtn = (r, idx, toneCls) => `
-        <button type="button" class="idv2-ext-row" data-idv2-state="${esc(r.fid)}" title="Inspect ${esc(r.name)}">
-          <span class="idv2-ext-name"><span class="idv2-ext-idx">${idx + 1}.</span>${esc(r.name)}</span>
+        <button type="button" class="idv2-ext-row" data-idv2-state="${esc(r.fid)}" title="Inspect ${esc(fmtPlaceLabel(r))}">
+          <span class="idv2-ext-name"><span class="idv2-ext-idx">${idx + 1}.</span>${esc(fmtPlaceLabel(r))}</span>
           <strong class="${toneCls}">${esc(fmtVal(r.val, ds, helpers))}</strong>
         </button>`;
       extremesHtml = `
@@ -830,35 +913,67 @@
         </section>`;
     }
 
-    // 8. About India (always visible 2x3 KPIs)
-    const aboutRes = renderAboutPlaceBlock(stateDatasets, null, 'India', true, helpers, onNeedReload);
+    // About India (or About <StateScope> when scoped to one state's districts)
+    const aboutRes = (!isDistricts || !stateScopeName || scopeStateFid)
+      ? renderAboutPlaceBlock(stateDatasets, scopeStateFid || null, stateScopeName || 'India', !(isDistricts && scopeStateFid), helpers, onNeedReload)
+      : { html: '' };
 
-    return headlineHtml + trendHtml + vsIndiaBarHtml + spreadHtml + urRes.html + extremesHtml + aboutRes.html;
+    return headlineHtml + trendHtml + vsRefBarHtml + spreadHtml + urRes.html + extremesHtml + aboutRes.html;
   }
 
   function buildStateHtml(opts) {
-    const { ds, feat, stateName, stateFeatures, stateDatasets, districtDatasets, districtFeatures, helpers, onNeedReload } = opts;
+    const {
+      ds,
+      geoMode = 'states',
+      feat,
+      stateName: placeName,
+      allFeatures = [],
+      stateFeatures = [],
+      stateDatasets = [],
+      districtDatasets = [],
+      districtFeatures = [],
+      helpers,
+      onNeedReload
+    } = opts;
     if (!ds || !feat) {
       return '<div class="detail-empty-box"><strong>No data available</strong></div>';
     }
-    const fid = helpers.fidFn('states', feat);
+    const isDistricts = geoMode === 'districts';
+    const fid = helpers.fidFn(geoMode, feat);
+    const parentStateName = isDistricts && helpers.parentStateFn ? helpers.parentStateFn('districts', feat) : '';
+    const matchedStateDs = resolveMatchedStateDs(ds, geoMode, stateDatasets, helpers, onNeedReload);
+
+    let parentStateFid = '';
+    if (isDistricts && parentStateName && helpers.canonStateFn) {
+      const pSk = helpers.canonStateFn(parentStateName);
+      const pFeat = (stateFeatures || []).find((f) => helpers.canonStateFn(helpers.featName('states', f)) === pSk);
+      if (pFeat) parentStateFid = helpers.fidFn('states', pFeat);
+    }
+
     const dir = getDir(ds);
     const isNeutral = dir === 'neutral';
     const isCat = ds.valueType === 'categorical';
     const periodLabel = ds.year || '';
     const periodObj = getPeriodObj(ds, periodLabel);
-    const srcInfo = extractSourceInfo(periodObj, ds);
+    const stPeriodObj = matchedStateDs ? getPeriodObj(matchedStateDs, periodLabel) : null;
+    const srcInfo = extractSourceInfo(periodObj, ds, stPeriodObj, matchedStateDs);
 
     const stRaw = periodObj && periodObj.values ? periodObj.values[fid] : null;
     const hasSt = stRaw != null && stRaw !== '' && (isCat || Number.isFinite(Number(stRaw)));
     const stNum = (!isCat && hasSt) ? Number(stRaw) : null;
-    const natRaw = periodObj ? periodObj.national_value : null;
+
+    const natRaw = periodObj && periodObj.national_value != null && periodObj.national_value !== ''
+      ? periodObj.national_value
+      : (stPeriodObj ? stPeriodObj.national_value : null);
     const hasNat = natRaw != null && natRaw !== '' && (isCat || Number.isFinite(Number(natRaw)));
     const natNum = (!isCat && hasNat) ? Number(natRaw) : null;
 
+    const pStRaw = (isDistricts && stPeriodObj && stPeriodObj.values && parentStateFid) ? stPeriodObj.values[parentStateFid] : null;
+    const parentStateNum = (!isCat && pStRaw != null && pStRaw !== '' && Number.isFinite(Number(pStRaw))) ? Number(pStRaw) : null;
+
     const unitText = String(ds.unit || '').trim();
     const dirText = dirPlainLabel(dir);
-    const infoUI = renderInfoButtonAndBox(ds, `st::${ds.id}`);
+    const infoUI = renderInfoButtonAndBox(ds, `pl::${geoMode}::${ds.id}`);
 
     // Inline Versus India line inside Headline
     let inlineVsIndia = '';
@@ -876,8 +991,39 @@
       }
     }
 
+    // Inline Versus Parent State line inside Headline (District View only)
+    let inlineVsParent = '';
+    if (isDistricts && !isCat && stNum != null && parentStateNum != null && parentStateName) {
+      const diff = stNum - parentStateNum;
+      const tone = isNeutral ? 'neutral' : outcomeTone(diff, dir);
+      const psStr = fmtVal(parentStateNum, ds, helpers);
+      if (Math.abs(diff) <= 1e-12) {
+        inlineVsParent = `<div class="idv2-hl-sub is-${tone}">Equal to ${esc(parentStateName)} (${esc(psStr)})</div>`;
+      } else {
+        const diffTxt = fmtDiff(Math.abs(diff), ds, false, helpers);
+        const dirWord = diff > 0 ? 'above' : 'below';
+        const arrow = diff > 0 ? '▲' : '▼';
+        inlineVsParent = `<div class="idv2-hl-sub is-${tone}">${arrow} ${esc(diffTxt)} ${dirWord} ${esc(parentStateName)} (${esc(psStr)})</div>`;
+      }
+    }
+
     // Period series for inline change + Trend chart
-    const stPeriodsAsc = isCat ? [] : getPeriodsAscWithNationalOrState(ds, fid);
+    const stPeriodsAsc = isCat ? [] : getPeriodsAscWithNationalOrPlace(ds, fid, matchedStateDs);
+    const natByLabel = {};
+    if (matchedStateDs && matchedStateDs.series && Array.isArray(matchedStateDs.series.periods)) {
+      matchedStateDs.series.periods.forEach((p) => {
+        if (p && p.label && p.national_value != null && Number.isFinite(Number(p.national_value))) {
+          natByLabel[p.label] = Number(p.national_value);
+        }
+      });
+    }
+    const getPeriodNatNum = (p) => {
+      if (p && p.national_value != null && p.national_value !== '' && Number.isFinite(Number(p.national_value))) {
+        return Number(p.national_value);
+      }
+      return p && natByLabel[p.label] != null ? natByLabel[p.label] : null;
+    };
+
     let inlineChange = '';
     let paceNote = '';
     if (!isCat && stPeriodsAsc.length >= 2) {
@@ -886,8 +1032,8 @@
       const curP = stPeriodsAsc[activeIdx];
       const prevP = activeIdx > 0 ? stPeriodsAsc[activeIdx - 1] : null;
       const stDelta = prevP ? Number(curP.values[fid]) - Number(prevP.values[fid]) : null;
-      const indCur = (curP.national_value != null && Number.isFinite(Number(curP.national_value))) ? Number(curP.national_value) : null;
-      const indPrev = (prevP && prevP.national_value != null && Number.isFinite(Number(prevP.national_value))) ? Number(prevP.national_value) : null;
+      const indCur = getPeriodNatNum(curP);
+      const indPrev = prevP ? getPeriodNatNum(prevP) : null;
       const indDelta = (indCur != null && indPrev != null) ? (indCur - indPrev) : null;
 
       if (stDelta != null) {
@@ -919,7 +1065,7 @@
       }
     }
 
-    // 2. Headline (includes inline Versus India & Change)
+    // Headline
     const headlineHtml = `
       <section class="idv2-headline">
         <div class="idv2-hl-top">
@@ -935,20 +1081,23 @@
           </div>
         </div>
         ${inlineVsIndia}
+        ${inlineVsParent}
         ${inlineChange}
         <div class="idv2-hl-source">Source: ${srcInfo.url ? `<a href="${esc(srcInfo.url)}" target="_blank" rel="noopener noreferrer">${esc(srcInfo.text)}</a>` : esc(srcInfo.text)}${periodLabel && periodLabel !== 'Static' ? `, ${esc(periodLabel)}` : ''}</div>
       </section>`;
 
+    const rankFeats = isDistricts ? (allFeatures.length ? allFeatures : districtFeatures) : stateFeatures;
+
     if (isCat) {
-      const nbrFeats = getBorderingStateFeatures(feat, stateFeatures, helpers.fidFn);
+      const nbrFeats = getBorderingFeatures(feat, rankFeats, geoMode, helpers.fidFn);
       const nbrRows = nbrFeats.map((nf) => {
-        const nfid = helpers.fidFn('states', nf);
+        const nfid = helpers.fidFn(geoMode, nf);
         const nv = periodObj && periodObj.values ? periodObj.values[nfid] : null;
-        return { fid: nfid, name: helpers.featName('states', nf), val: nv };
+        return { fid: nfid, name: helpers.featName(geoMode, nf), val: nv };
       }).filter((x) => x.val != null && x.val !== '');
       const nbrHtml = nbrRows.length ? `
         <section class="idv2-block">
-          <div class="idv2-sec-hdr"><span class="idv2-sec-title">Neighbouring States</span></div>
+          <div class="idv2-sec-hdr"><span class="idv2-sec-title">Neighbouring ${isDistricts ? 'Districts' : 'States'}</span></div>
           <div class="idv2-nbr-grid">${nbrRows.map((nr) => `
             <button type="button" class="idv2-nbr-row" data-idv2-state="${esc(nr.fid)}">
               <span class="idv2-ext-name">${esc(nr.name)}</span>
@@ -956,15 +1105,17 @@
             </button>`).join('')}
           </div>
         </section>` : '';
-      const aboutRes = renderAboutPlaceBlock(stateDatasets, fid, stateName, false, helpers, onNeedReload);
+      const aboutRes = isDistricts
+        ? { html: '' }
+        : renderAboutPlaceBlock(stateDatasets, fid, placeName, false, helpers, onNeedReload);
       return headlineHtml + nbrHtml + aboutRes.html;
     }
 
-    // 3. Rank out of states with data (Best-to-Worst bar with State dot + India marker; hidden when Neutral)
+    // Rank bar (State Rank or District Rank)
     let rankHtml = '';
-    const stateRows = getPeriodNumericStates(periodObj, stateFeatures, helpers.fidFn);
-    if (!isNeutral && stNum != null && stateRows.length >= 2) {
-      const sorted = stateRows.slice().sort((a, b) => (dir === 'lower_better' ? a.val - b.val : b.val - a.val));
+    const placeRows = getPeriodNumericPlaces(periodObj, rankFeats, geoMode, helpers);
+    if (!isNeutral && stNum != null && placeRows.length >= 2) {
+      const sorted = placeRows.slice().sort((a, b) => (dir === 'lower_better' ? a.val - b.val : b.val - a.val));
       const bestVal = sorted[0].val;
       const worstVal = sorted[sorted.length - 1].val;
       let rank = 1;
@@ -972,7 +1123,6 @@
         if (i > 0 && sorted[i].val !== sorted[i - 1].val) rank = i + 1;
         if (sorted[i].fid === fid) break;
       }
-      // Position from Best (0%) to Worst (100%) by rank or linear value
       const stIdx = sorted.findIndex((x) => x.fid === fid);
       const span = worstVal - bestVal;
       let stPos = sorted.length <= 1 ? 50 : (stIdx / (sorted.length - 1)) * 100;
@@ -983,16 +1133,29 @@
           indPos = Math.max(0, Math.min(100, ((natNum - bestVal) / span) * 100));
         }
       }
+      let stateRankSub = '';
+      if (isDistricts && parentStateName && helpers.canonStateFn) {
+        const pSk = helpers.canonStateFn(parentStateName);
+        const sameStSorted = sorted.filter((r) => helpers.canonStateFn(r.parentState) === pSk);
+        if (sameStSorted.length >= 2) {
+          let sRk = 1;
+          for (let i = 0; i < sameStSorted.length; i++) {
+            if (i > 0 && sameStSorted[i].val !== sameStSorted[i - 1].val) sRk = i + 1;
+            if (sameStSorted[i].fid === fid) break;
+          }
+          stateRankSub = ` · #${sRk} of ${sameStSorted.length} in ${parentStateName}`;
+        }
+      }
       rankHtml = `
         <section class="idv2-block">
           <div class="idv2-sec-hdr">
-            <span class="idv2-sec-title">State Rank</span>
-            <span class="idv2-rank-badge"><strong>#${rank}</strong> of ${sorted.length} states</span>
+            <span class="idv2-sec-title">${isDistricts ? 'District Rank' : 'State Rank'}</span>
+            <span class="idv2-rank-badge"><strong>#${rank}</strong> of ${sorted.length} ${isDistricts ? 'districts' : 'states'}${esc(stateRankSub)}</span>
           </div>
           <div class="idv2-rank-bar-wrap">
             <div class="idv2-rank-track">
               ${indPos != null ? `<span class="idv2-rank-india-mark" style="left:${indPos.toFixed(1)}%" title="India: ${esc(fmtVal(natNum, ds, helpers))}"><span class="idv2-rank-india-lbl">India</span></span>` : ''}
-              <span class="idv2-rank-dot" style="left:${stPos.toFixed(1)}%" title="${esc(stateName)}: #${rank}"></span>
+              <span class="idv2-rank-dot" style="left:${stPos.toFixed(1)}%" title="${esc(placeName)}: #${rank}"></span>
             </div>
             <div class="idv2-rank-ends">
               <span>Best (${esc(fmtVal(bestVal, ds, helpers))})</span>
@@ -1002,11 +1165,11 @@
         </section>`;
     }
 
-    // 4. Trend (State + India lines)
+    // Trend (Place + India lines)
     let trendHtml = '';
     if (stPeriodsAsc.length >= 2) {
       const seriesForSvg = [{
-        label: stateName,
+        label: placeName,
         color: '#14b8a6',
         dashed: false,
         totalCols: stPeriodsAsc.length,
@@ -1014,7 +1177,7 @@
         lastLabel: stPeriodsAsc[stPeriodsAsc.length - 1].label,
         pts: stPeriodsAsc.map((p, i) => ({ xIdx: i, label: p.label, val: Number(p.values[fid]) }))
       }];
-      const hasAnyInd = stPeriodsAsc.some((p) => p.national_value != null && Number.isFinite(Number(p.national_value)));
+      const hasAnyInd = stPeriodsAsc.some((p) => getPeriodNatNum(p) != null);
       if (hasAnyInd) {
         seriesForSvg.push({
           label: 'India',
@@ -1024,7 +1187,7 @@
           pts: stPeriodsAsc.map((p, i) => ({
             xIdx: i,
             label: p.label,
-            val: (p.national_value != null && Number.isFinite(Number(p.national_value))) ? Number(p.national_value) : null
+            val: getPeriodNatNum(p)
           }))
         });
       }
@@ -1033,36 +1196,42 @@
         <section class="idv2-block">
           <div class="idv2-sec-hdr">
             <span class="idv2-sec-title">Trend (${esc(stPeriodsAsc[0].label)}–${esc(stPeriodsAsc[stPeriodsAsc.length - 1].label)})</span>
-            ${hasAnyInd ? `<span class="idv2-tr-legend"><i style="background:#14b8a6"></i>${esc(stateName)}<i style="background:#94a3b8;margin-left:6px"></i>India</span>` : ''}
+            ${hasAnyInd ? `<span class="idv2-tr-legend"><i style="background:#14b8a6"></i>${esc(placeName)}<i style="background:#94a3b8;margin-left:6px"></i>India</span>` : ''}
           </div>
           ${paceNote ? `<div class="idv2-tr-pace">${paceNote}</div>` : ''}
           ${svg}
         </section>`;
     }
 
-    // 5. Urban vs Rural (side-by-side)
+    // Urban vs Rural
     const urRes = renderUrbanRuralBlock(ds, periodLabel, fid, false, helpers, onNeedReload);
 
-    // 6. Best & Worst 5 Districts (only when matching district data exists for this indicator/period)
-    const distHtml = renderStateDistrictsExtremesBlock(ds, stateName, periodLabel, dir, isNeutral, {
-      districtDatasets,
-      districtFeatures,
-      helpers
-    }, onNeedReload);
+    // Best & Worst 5 Districts inside State View (States mode only)
+    const distHtml = !isDistricts
+      ? renderStateDistrictsExtremesBlock(ds, placeName, periodLabel, dir, isNeutral, {
+          districtDatasets,
+          districtFeatures,
+          helpers
+        }, onNeedReload)
+      : '';
 
-    // 7. Neighbouring states (2-column grid of states sharing a polygon border)
-    const nbrFeats = getBorderingStateFeatures(feat, stateFeatures, helpers.fidFn);
+    // Neighbouring States / Neighbouring Districts (2-column grid sharing polygon border)
+    const nbrFeats = getBorderingFeatures(feat, rankFeats, geoMode, helpers.fidFn);
     const nbrRows = nbrFeats.map((nf) => {
-      const nfid = helpers.fidFn('states', nf);
+      const nfid = helpers.fidFn(geoMode, nf);
       const raw = periodObj && periodObj.values ? periodObj.values[nfid] : null;
       const val = (raw != null && raw !== '' && Number.isFinite(Number(raw))) ? Number(raw) : null;
-      return { fid: nfid, name: helpers.featName('states', nf), val };
+      const nm = helpers.featName(geoMode, nf);
+      const pSt = isDistricts && helpers.parentStateFn ? helpers.parentStateFn('districts', nf) : '';
+      const diffState = Boolean(isDistricts && parentStateName && pSt && helpers.canonStateFn && helpers.canonStateFn(pSt) !== helpers.canonStateFn(parentStateName));
+      const sc = diffState && helpers.stateCodeByNameFn ? helpers.stateCodeByNameFn(pSt) : '';
+      return { fid: nfid, name: sc ? `${nm}, ${sc}` : nm, val };
     }).filter((r) => r.val != null).sort((a, b) => (dir === 'lower_better' ? a.val - b.val : b.val - a.val));
 
     const nbrHtml = nbrRows.length ? `
       <section class="idv2-block">
         <div class="idv2-sec-hdr">
-          <span class="idv2-sec-title">Neighbouring States</span>
+          <span class="idv2-sec-title">Neighbouring ${isDistricts ? 'Districts' : 'States'}</span>
           <span class="idv2-sec-note">Sharing a border</span>
         </div>
         <div class="idv2-nbr-grid">
@@ -1078,45 +1247,87 @@
         </div>
       </section>` : '';
 
-    // 8. About <State> (always visible 2x3 KPIs)
-    const aboutRes = renderAboutPlaceBlock(stateDatasets, fid, stateName, false, helpers, onNeedReload);
+    // About <Place> (2x3 KPIs for States; hidden for individual Districts since no district KPI data exists)
+    const aboutRes = isDistricts
+      ? { html: '' }
+      : renderAboutPlaceBlock(stateDatasets, fid, placeName, false, helpers, onNeedReload);
 
     return headlineHtml + rankHtml + trendHtml + urRes.html + distHtml + nbrHtml + aboutRes.html;
   }
 
-  function render({ container, activeDs, target, stateFeatures, stateDatasets, districtDatasets, districtFeatures, viewCtx, helpers, onSelectStateFid, onSelectIndicatorId, onNeedReload }) {
+  function render(opts) {
+    const {
+      container,
+      activeDs,
+      target,
+      geoMode = 'states',
+      allFeatures = [],
+      scopedFeatures = [],
+      stateScopeName = '',
+      stateFeatures = [],
+      stateDatasets = [],
+      districtDatasets = [],
+      districtFeatures = [],
+      viewCtx,
+      helpers,
+      onSelectStateFid,
+      onSelectFeatureFid,
+      onSelectIndicatorId,
+      onNeedReload
+    } = opts || {};
     if (!container) return;
     if (!activeDs && !target) {
-      container.innerHTML = '<div class="detail-empty-box"><strong>No indicator data</strong>Upload state indicators in Database.</div>';
+      container.innerHTML = `<div class="detail-empty-box"><strong>No indicator data</strong>Upload ${geoMode === 'districts' ? 'district' : 'state'} indicators in Database.</div>`;
       return;
     }
 
+    const selectFn = onSelectFeatureFid || onSelectStateFid;
     const html = target
-      ? buildStateHtml({ ds: activeDs, feat: target.feature, stateName: target.label, stateFeatures, stateDatasets, districtDatasets, districtFeatures, viewCtx, helpers, onNeedReload })
-      : buildNationalHtml({ ds: activeDs, stateFeatures, stateDatasets, viewCtx, helpers, onNeedReload });
+      ? buildStateHtml({
+          ds: activeDs,
+          geoMode,
+          feat: target.feature,
+          stateName: target.label,
+          allFeatures: allFeatures.length ? allFeatures : (geoMode === 'districts' ? districtFeatures : stateFeatures),
+          stateFeatures,
+          stateDatasets,
+          districtDatasets,
+          districtFeatures,
+          helpers,
+          onNeedReload
+        })
+      : buildNationalHtml({
+          ds: activeDs,
+          geoMode,
+          allFeatures: allFeatures.length ? allFeatures : (geoMode === 'districts' ? districtFeatures : stateFeatures),
+          scopedFeatures,
+          stateScopeName,
+          stateFeatures,
+          stateDatasets,
+          viewCtx,
+          helpers,
+          onNeedReload
+        });
 
     container.innerHTML = `<div class="idv2-root">${html}</div>`;
 
-    // Wire ⓘ click/tap toggle
     container.querySelectorAll('[data-idv2-info]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const k = btn.dataset.idv2Info;
         _defOpenKey = (_defOpenKey === k) ? '' : k;
-        render({ container, activeDs, target, stateFeatures, stateDatasets, districtDatasets, districtFeatures, viewCtx, helpers, onSelectStateFid, onSelectIndicatorId, onNeedReload });
+        render(opts);
       });
     });
 
-    // Wire clickable states (Best/Worst 3, Spread highest/lowest, Neighbouring states)
     container.querySelectorAll('[data-idv2-state]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const fid = btn.dataset.idv2State;
-        if (fid && onSelectStateFid) onSelectStateFid(fid);
+        if (fid && selectFn) selectFn(fid);
       });
     });
 
-    // Wire clickable About rows to switch indicator on map
     container.querySelectorAll('[data-idv2-select-ind]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();

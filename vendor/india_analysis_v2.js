@@ -1,5 +1,5 @@
-/* Isolated Analysis v2 panel for the "India Map" (states) tab only.
- * Behind state.indiaDetailsV2 feature flag. Keeps all other tabs untouched.
+/* Isolated Analysis v2 panel for the "India Map" (states) & "Districts" tabs.
+ * Behind state.indiaDetailsV2 / state.districtDetailsV2 feature flags.
  */
 (function () {
   'use strict';
@@ -40,7 +40,7 @@
   // Keyed by exact indicator topic matching regexes
   const REPORT_CARD_TOPICS = {
     adolescent_fertility: {
-      test: (n) => /\badolescent fertility\b/.test(n),
+      test: (n) => /\badolescent fertility\b|\bwomen aged 15\s*19\b.*\bmothers or pregnant\b/.test(n),
       related: ['women_literate', 'institutional_births', 'contraceptive_use', 'iron_folic', 'women_anaemic']
     },
     child_stunting: {
@@ -64,7 +64,7 @@
       related: ['adolescent_fertility', 'women_literate', 'institutional_births', 'women_anaemic', 'iron_folic']
     },
     women_literate: {
-      test: (n) => /\bwomen aged 15\s*49\b.*\bliterate\b/.test(n),
+      test: (n) => /\bwomen aged 15\s*49\b.*\bliterate\b|\bwomen who are literate\b/.test(n),
       related: ['adolescent_fertility', 'institutional_births', 'contraceptive_use', 'child_stunting', 'sanitation']
     },
     sanitation: {
@@ -77,6 +77,7 @@
     }
   };
 
+  let _requestedStatesReady = false;
   let _showAllFurthest = false;
   let _lastFurthestKey = '';
   const _attemptedLoads = new Set();
@@ -199,19 +200,73 @@
     return hit || null;
   }
 
-  function getPeriodNumericStates(periodObj, stateFeatures, helpers) {
+  function resolveMatchedStateDs(ds, geoMode, stateDatasets, helpers, onNeedReload) {
+    if (geoMode !== 'districts' || !ds || !helpers || typeof helpers.matchStateDs !== 'function') return null;
+    const list = stateDatasets || [];
+    if (!list.length && typeof helpers.ensureStatesReady === 'function' && !_requestedStatesReady) {
+      _requestedStatesReady = true;
+      Promise.resolve(helpers.ensureStatesReady())
+        .then(() => scheduleNeedReload(onNeedReload))
+        .catch(() => null);
+      return null;
+    }
+    const matched = helpers.matchStateDs(ds, list) || null;
+    if (matched && !matched.series) queueSeriesLoad(matched, helpers, onNeedReload);
+    return matched;
+  }
+
+  function getPeriodNumericPlaces(periodObj, features, geoMode, helpers, includeStateCode = true) {
     if (!periodObj || !periodObj.values) return [];
     const rows = [];
-    (stateFeatures || []).forEach((f) => {
-      const fid = helpers.fidFn('states', f);
+    const isDist = geoMode === 'districts';
+    (features || []).forEach((f) => {
+      const fid = helpers.fidFn(geoMode, f);
       const raw = periodObj.values[fid];
       if (raw == null || raw === '') return;
       const n = Number(raw);
       if (!Number.isFinite(n)) return;
-      const name = helpers.featName('states', f);
-      rows.push({ fid, feat: f, name, region: getRegionForState(name), val: n });
+      const name = helpers.featName(geoMode, f);
+      const parentState = isDist && helpers.parentStateFn ? helpers.parentStateFn(geoMode, f) : '';
+      const stateCode = isDist && helpers.stateCodeByNameFn && parentState ? helpers.stateCodeByNameFn(parentState) : '';
+      const displayName = isDist && includeStateCode && stateCode ? `${name}, ${stateCode}` : name;
+      rows.push({
+        fid,
+        feat: f,
+        name,
+        displayName,
+        parentState,
+        stateCode,
+        region: getRegionForState(isDist ? parentState : name),
+        val: n
+      });
     });
     return rows;
+  }
+
+  function getOfficialPeriodNum(periodObj, matchedStateDs, periodLabel) {
+    const raw = periodObj ? periodObj.national_value : null;
+    if (raw != null && raw !== '' && Number.isFinite(Number(raw))) return Number(raw);
+    if (matchedStateDs && matchedStateDs.series) {
+      const stP = getPeriodObj(matchedStateDs, periodLabel);
+      const stRaw = stP ? stP.national_value : null;
+      if (stRaw != null && stRaw !== '' && Number.isFinite(Number(stRaw))) return Number(stRaw);
+    }
+    return null;
+  }
+
+  function getStateFeatureNum(matchedStateDs, periodLabel, stateName, stateFeatures, helpers) {
+    if (!matchedStateDs || !matchedStateDs.series || !stateName) return null;
+    const stP = getPeriodObj(matchedStateDs, periodLabel);
+    if (!stP || !stP.values) return null;
+    const targetKey = helpers.canonStateFn ? helpers.canonStateFn(stateName) : norm(stateName);
+    const hit = (stateFeatures || []).find((sf) => {
+      const sName = helpers.featName('states', sf);
+      const k = helpers.canonStateFn ? helpers.canonStateFn(sName) : norm(sName);
+      return k === targetKey;
+    });
+    if (!hit) return null;
+    const raw = stP.values[helpers.fidFn('states', hit)];
+    return (raw != null && raw !== '' && Number.isFinite(Number(raw))) ? Number(raw) : null;
   }
 
   function assignRanks(rows, dir) {
@@ -259,7 +314,21 @@
   }
 
   function buildNationalHtml(opts) {
-    const { ds, stateFeatures, helpers, onNeedReload } = opts;
+    const {
+      ds,
+      geoMode = 'states',
+      allFeatures = [],
+      scopedFeatures = [],
+      stateScopeName = '',
+      stateFeatures = [],
+      stateDatasets = [],
+      helpers,
+      onNeedReload
+    } = opts;
+    const isDist = geoMode === 'districts';
+    const placeNoun = isDist ? 'district' : 'state';
+    const placeNounPlural = isDist ? 'districts' : 'states';
+
     if (!ds) {
       return '<div class="detail-empty-box"><strong>No indicator selected</strong>Select an indicator to view analysis.</div>';
     }
@@ -275,50 +344,58 @@
     const isNeutral = dir === 'neutral';
     const periodLabel = ds.year || '';
     const periodObj = getPeriodObj(ds, periodLabel);
-    const stateRows = getPeriodNumericStates(periodObj, stateFeatures, helpers);
-    if (!stateRows.length) {
-      return buildHeaderHtml(ds, helpers) + '<div class="detail-empty-box"><strong>No state data</strong>No numeric records found for this period.</div>';
+    const activeFeats = scopedFeatures.length ? scopedFeatures : (allFeatures.length ? allFeatures : stateFeatures);
+    const placeRows = getPeriodNumericPlaces(periodObj, activeFeats, geoMode, helpers, !stateScopeName);
+    if (!placeRows.length) {
+      return buildHeaderHtml(ds, helpers) + `<div class="detail-empty-box"><strong>No ${placeNoun} data</strong>No numeric records found for this period.</div>`;
     }
 
-    const natRaw = periodObj ? periodObj.national_value : null;
-    const natNum = (natRaw != null && natRaw !== '' && Number.isFinite(Number(natRaw))) ? Number(natRaw) : null;
-    const sortedBest = assignRanks(stateRows, isNeutral ? 'higher_better' : dir);
+    const matchedStateDs = resolveMatchedStateDs(ds, geoMode, stateDatasets, helpers, onNeedReload);
+    const indNum = getOfficialPeriodNum(periodObj, matchedStateDs, periodLabel);
+    const scopeStateNum = (isDist && stateScopeName)
+      ? getStateFeatureNum(matchedStateDs, periodLabel, stateScopeName, stateFeatures, helpers)
+      : null;
+    const useScopeRef = Boolean(isDist && stateScopeName && scopeStateNum != null);
+    const refNum = useScopeRef ? scopeStateNum : indNum;
+    const refLabel = useScopeRef ? stateScopeName : 'India';
+
+    const sortedBest = assignRanks(placeRows, isNeutral ? 'higher_better' : dir);
     const bestR = sortedBest[0];
     const worstR = sortedBest[sortedBest.length - 1];
 
-    // BLOCK 1: Three tiles (India | Best/Highest | Worst/Lowest)
+    // BLOCK 1: Three tiles (<India|State> | Best/Highest | Worst/Lowest)
     const block1Html = `
       <section class="ianv2-tiles-3">
         <div class="ianv2-tile">
-          <span class="ianv2-tile-k">India</span>
-          <strong class="ianv2-tile-v">${natNum != null ? esc(fmtVal(natNum, ds, helpers)) : '—'}</strong>
+          <span class="ianv2-tile-k">${esc(refLabel)}</span>
+          <strong class="ianv2-tile-v">${refNum != null ? esc(fmtVal(refNum, ds, helpers)) : '—'}</strong>
         </div>
         <button type="button" class="ianv2-tile is-btn" data-ianv2-state="${esc(bestR.fid)}">
           <span class="ianv2-tile-k">${isNeutral ? 'Highest' : 'Best'}</span>
           <strong class="ianv2-tile-v ${isNeutral ? '' : 'is-good'}">${esc(fmtVal(bestR.val, ds, helpers))}</strong>
-          <span class="ianv2-tile-sub">${esc(bestR.name)}</span>
+          <span class="ianv2-tile-sub">${esc(bestR.displayName)}</span>
         </button>
         <button type="button" class="ianv2-tile is-btn" data-ianv2-state="${esc(worstR.fid)}">
           <span class="ianv2-tile-k">${isNeutral ? 'Lowest' : 'Worst'}</span>
           <strong class="ianv2-tile-v ${isNeutral ? '' : 'is-bad'}">${esc(fmtVal(worstR.val, ds, helpers))}</strong>
-          <span class="ianv2-tile-sub">${esc(worstR.name)}</span>
+          <span class="ianv2-tile-sub">${esc(worstR.displayName)}</span>
         </button>
       </section>`;
 
-    // BLOCK 2: Furthest from India
-    const furthestKey = `${ds.id}::${periodLabel}`;
+    // BLOCK 2: Furthest from <India|State>
+    const furthestKey = `${geoMode}::${stateScopeName}::${ds.id}::${periodLabel}`;
     if (_lastFurthestKey !== furthestKey) {
       _lastFurthestKey = furthestKey;
       _showAllFurthest = false;
     }
     let block2Html = '';
-    if (natNum != null && stateRows.length >= 2) {
-      const maxGap = Math.max(...stateRows.map((r) => Math.abs(r.val - natNum)), 1e-9);
-      const mkGapRow = (r, toneCls, side) => {
-        const pct = Math.max(4, Math.min(100, (Math.abs(r.val - natNum) / maxGap) * 100));
+    if (refNum != null && placeRows.length >= 2) {
+      const maxGap = Math.max(...placeRows.map((r) => Math.abs(r.val - refNum)), 1e-9);
+      const mkGapRow = (r, toneCls) => {
+        const pct = Math.max(4, Math.min(100, (Math.abs(r.val - refNum) / maxGap) * 100));
         return `
-          <button type="button" class="ianv2-gap-row" data-ianv2-state="${esc(r.fid)}" title="Inspect ${esc(r.name)}">
-            <span class="ianv2-gap-name">${esc(r.name)}</span>
+          <button type="button" class="ianv2-gap-row" data-ianv2-state="${esc(r.fid)}" title="Inspect ${esc(r.displayName)}">
+            <span class="ianv2-gap-name">${esc(r.displayName)}</span>
             <span class="ianv2-gap-track">
               <span class="ianv2-gap-line ${toneCls}" style="width:${pct.toFixed(1)}%">
                 <span class="ianv2-gap-dot ${toneCls}"></span>
@@ -335,46 +412,46 @@
         const eqList = [];
         const botList = [];
         allWorstToBest.forEach((r) => {
-          if (Math.abs(r.val - natNum) <= 1e-12) {
+          if (Math.abs(r.val - refNum) <= 1e-12) {
             eqList.push(r);
             return;
           }
-          const isBetterSide = isNeutral ? (r.val > natNum) : (dir === 'lower_better' ? r.val < natNum : r.val > natNum);
+          const isBetterSide = isNeutral ? (r.val > refNum) : (dir === 'lower_better' ? r.val < refNum : r.val > refNum);
           if (!isBetterSide) topList.push(r);
           else botList.push(r);
         });
         rowsHtml = `
           ${topList.map((r) => mkGapRow(r, isNeutral ? 'is-neu-a' : 'is-bad')).join('')}
-          <div class="ianv2-india-div"><span>India ${esc(fmtVal(natNum, ds, helpers))}</span></div>
+          <div class="ianv2-india-div"><span>${esc(refLabel)} ${esc(fmtVal(refNum, ds, helpers))}</span></div>
           ${eqList.map((r) => mkGapRow(r, 'is-neutral')).join('')}
           ${botList.map((r) => mkGapRow(r, isNeutral ? 'is-neu-b' : 'is-good')).join('')}`;
       } else {
         let topGroup = [];
         let botGroup = [];
         if (isNeutral) {
-          topGroup = stateRows.filter((r) => r.val > natNum).sort((a, b) => b.val - a.val).slice(0, 5);
-          botGroup = stateRows.filter((r) => r.val < natNum).sort((a, b) => a.val - b.val).slice(0, 5);
+          topGroup = placeRows.filter((r) => r.val > refNum).sort((a, b) => b.val - a.val).slice(0, 5);
+          botGroup = placeRows.filter((r) => r.val < refNum).sort((a, b) => a.val - b.val).slice(0, 5);
         } else {
-          // Top group: 5 worst states (strictly on worse side of India), worst first
-          topGroup = stateRows.filter((r) => (dir === 'lower_better' ? r.val > natNum : r.val < natNum))
+          // Top group: 5 worst (strictly on worse side of ref), worst first
+          topGroup = placeRows.filter((r) => (dir === 'lower_better' ? r.val > refNum : r.val < refNum))
             .sort((a, b) => (dir === 'lower_better' ? b.val - a.val : a.val - b.val))
             .slice(0, 5);
-          // Bottom group: 5 best states (strictly on better side of India), best first
-          botGroup = stateRows.filter((r) => (dir === 'lower_better' ? r.val < natNum : r.val > natNum))
+          // Bottom group: 5 best (strictly on better side of ref), best first
+          botGroup = placeRows.filter((r) => (dir === 'lower_better' ? r.val < refNum : r.val > refNum))
             .sort((a, b) => (dir === 'lower_better' ? a.val - b.val : b.val - a.val))
             .slice(0, 5);
         }
         rowsHtml = `
           ${topGroup.map((r) => mkGapRow(r, isNeutral ? 'is-neu-a' : 'is-bad')).join('')}
-          <div class="ianv2-india-div"><span>India ${esc(fmtVal(natNum, ds, helpers))}</span></div>
+          <div class="ianv2-india-div"><span>${esc(refLabel)} ${esc(fmtVal(refNum, ds, helpers))}</span></div>
           ${botGroup.map((r) => mkGapRow(r, isNeutral ? 'is-neu-b' : 'is-good')).join('')}`;
       }
 
       block2Html = `
         <section class="ianv2-block">
           <div class="ianv2-sec-hdr">
-            <span class="ianv2-sec-title">Furthest from India</span>
-            <button type="button" class="ianv2-link-btn" id="ianv2-toggle-all">${_showAllFurthest ? 'Show top 5 & bottom 5' : 'Show all states'}</button>
+            <span class="ianv2-sec-title">Furthest from ${esc(refLabel)}</span>
+            <button type="button" class="ianv2-link-btn" id="ianv2-toggle-all">${_showAllFurthest ? 'Show top 5 & bottom 5' : `Show all ${placeNounPlural}`}</button>
           </div>
           <div class="ianv2-gap-list">${rowsHtml}</div>
         </section>`;
@@ -382,8 +459,8 @@
 
     // BLOCK 3: By region (East, North-East, West, South, Central, North)
     let block3Html = '';
-    const allVals = stateRows.map((r) => r.val);
-    if (natNum != null) allVals.push(natNum);
+    const allVals = placeRows.map((r) => r.val);
+    if (refNum != null) allVals.push(refNum);
     const minV = Math.min(...allVals);
     const maxV = Math.max(...allVals);
     const rawSpan = maxV - minV;
@@ -391,26 +468,26 @@
     const scMin = minV - pad;
     const scSpan = (maxV + pad) - scMin;
     const toPct = (v) => Math.max(2, Math.min(98, ((v - scMin) / Math.max(1e-9, scSpan)) * 100));
-    const indiaPct = natNum != null ? toPct(natNum) : null;
+    const refPct = refNum != null ? toPct(refNum) : null;
 
     const regionRowsHtml = REGIONS.map((reg) => {
-      const rStates = stateRows.filter((r) => r.region && r.region.key === reg.key);
-      if (!rStates.length) return '';
-      const dotsHtml = rStates.map((r) => {
+      const rPlaces = placeRows.filter((r) => r.region && r.region.key === reg.key);
+      if (!rPlaces.length) return '';
+      const dotsHtml = rPlaces.map((r) => {
         let dotCls = 'is-neutral';
-        if (!isNeutral && natNum != null && Math.abs(r.val - natNum) > 1e-12) {
-          const isBet = dir === 'lower_better' ? r.val < natNum : r.val > natNum;
+        if (!isNeutral && refNum != null && Math.abs(r.val - refNum) > 1e-12) {
+          const isBet = dir === 'lower_better' ? r.val < refNum : r.val > refNum;
           dotCls = isBet ? 'is-good' : 'is-bad';
         }
-        const tip = `${r.name}: ${fmtVal(r.val, ds, helpers)}`;
-        return `<button type="button" class="ianv2-reg-dot ${dotCls}" style="left:${toPct(r.val).toFixed(2)}%" data-ianv2-tip="${esc(tip)}" data-ianv2-tip-group="region" data-ianv2-state-peek="${esc(r.fid)}" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
+        const tip = `${r.displayName}: ${fmtVal(r.val, ds, helpers)}`;
+        return `<button type="button" class="ianv2-reg-dot${isDist ? ' is-dist' : ''} ${dotCls}" style="left:${toPct(r.val).toFixed(2)}%" data-ianv2-tip="${esc(tip)}" data-ianv2-tip-group="region" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
       }).join('');
       return `
         <div class="ianv2-reg-row">
           <span class="ianv2-reg-lbl">${esc(reg.label)}</span>
           <div class="ianv2-reg-track">
             <span class="ianv2-reg-rail"></span>
-            ${indiaPct != null ? `<span class="ianv2-reg-ind-line" style="left:${indiaPct.toFixed(2)}%"></span>` : ''}
+            ${refPct != null ? `<span class="ianv2-reg-ind-line" style="left:${refPct.toFixed(2)}%"></span>` : ''}
             ${dotsHtml}
           </div>
         </div>`;
@@ -424,7 +501,7 @@
             <span class="ianv2-tip-readout" id="ianv2-region-readout"></span>
           </div>
           <div class="ianv2-reg-list">${regionRowsHtml}</div>
-          <div class="ianv2-reg-caption">${natNum != null ? 'Dot = state, line = India' : 'Dot = state'}</div>
+          <div class="ianv2-reg-caption">${refPct != null ? `Dot = ${placeNoun}, line = ${esc(refLabel)}` : `Dot = ${placeNoun}`}</div>
         </section>`;
     }
 
@@ -441,7 +518,7 @@
         let imp = 0;
         let wor = 0;
         let both = 0;
-        stateRows.forEach((r) => {
+        placeRows.forEach((r) => {
           const rawPrev = prevP.values[r.fid];
           if (rawPrev == null || rawPrev === '') return;
           const pVal = Number(rawPrev);
@@ -454,16 +531,16 @@
           else wor++;
         });
         if (both > 0) {
-          const prevNat = (prevP.national_value != null && prevP.national_value !== '' && Number.isFinite(Number(prevP.national_value)))
-            ? Number(prevP.national_value)
-            : null;
-          let indText = '—';
-          let indTone = 'neutral';
-          if (natNum != null && prevNat != null) {
-            const indD = natNum - prevNat;
-            const arrow = Math.abs(indD) <= 1e-12 ? '→' : (indD > 0 ? '▲' : '▼');
-            indTone = outcomeTone(indD, dir);
-            indText = `${arrow} ${fmtDiff(Math.abs(indD), ds, false, helpers)}`;
+          const prevRef = useScopeRef
+            ? getStateFeatureNum(matchedStateDs, prevP.label, stateScopeName, stateFeatures, helpers)
+            : getOfficialPeriodNum(prevP, matchedStateDs, prevP.label);
+          let refText = '—';
+          let refTone = 'neutral';
+          if (refNum != null && prevRef != null) {
+            const refD = refNum - prevRef;
+            const arrow = Math.abs(refD) <= 1e-12 ? '→' : (refD > 0 ? '▲' : '▼');
+            refTone = outcomeTone(refD, dir);
+            refText = `${arrow} ${fmtDiff(Math.abs(refD), ds, false, helpers)}`;
           }
           block4Html = `
             <section class="ianv2-block">
@@ -478,8 +555,8 @@
                   <strong class="ianv2-tile-v is-bad">${wor}</strong>
                 </div>
                 <div class="ianv2-tile">
-                  <span class="ianv2-tile-k">India</span>
-                  <strong class="ianv2-tile-v is-${indTone}">${esc(indText)}</strong>
+                  <span class="ianv2-tile-k">${esc(refLabel)}</span>
+                  <strong class="ianv2-tile-v is-${refTone}">${esc(refText)}</strong>
                 </div>
               </div>
             </section>`;
@@ -502,17 +579,16 @@
           const rP = getPeriodObj(rDs, periodLabel);
           if (uP && rP && uP.values && rP.values) {
             const gaps = [];
-            (stateFeatures || []).forEach((f) => {
-              const fid = helpers.fidFn('states', f);
-              const uRaw = uP.values[fid];
-              const rRaw = rP.values[fid];
+            placeRows.forEach((r) => {
+              const uRaw = uP.values[r.fid];
+              const rRaw = rP.values[r.fid];
               if (uRaw == null || uRaw === '' || rRaw == null || rRaw === '') return;
               const uN = Number(uRaw);
               const rN = Number(rRaw);
               if (!Number.isFinite(uN) || !Number.isFinite(rN)) return;
               gaps.push({
-                fid,
-                name: helpers.featName('states', f),
+                fid: r.fid,
+                name: r.displayName,
                 uVal: uN,
                 rVal: rN,
                 gap: Math.abs(uN - rN)
@@ -548,7 +624,19 @@
   }
 
   function buildStateHtml(opts) {
-    const { ds, feat, stateName, stateFeatures, stateDatasets, helpers, onNeedReload } = opts;
+    const {
+      ds,
+      geoMode = 'states',
+      feat,
+      stateName,
+      allFeatures = [],
+      stateFeatures = [],
+      stateDatasets = [],
+      districtFeatures = [],
+      districtDatasets = [],
+      helpers,
+      onNeedReload
+    } = opts;
     if (!ds || !feat) {
       return '<div class="detail-empty-box"><strong>No data available</strong></div>';
     }
@@ -560,19 +648,22 @@
       return buildHeaderHtml(ds, helpers) + '<div class="detail-empty-box">Loading series data...</div>';
     }
 
-    const fid = helpers.fidFn('states', feat);
+    const isDist = geoMode === 'districts';
+    const rankFeats = allFeatures.length ? allFeatures : (isDist ? districtFeatures : stateFeatures);
+    const activeDsPool = isDist ? districtDatasets : stateDatasets;
+    const fid = helpers.fidFn(geoMode, feat);
     const dir = getDir(ds);
     const isNeutral = dir === 'neutral';
     const periodLabel = ds.year || '';
     const periodObj = getPeriodObj(ds, periodLabel);
-    const stateRows = getPeriodNumericStates(periodObj, stateFeatures, helpers);
-    const sorted = assignRanks(stateRows, isNeutral ? 'higher_better' : dir);
+    const placeRows = getPeriodNumericPlaces(periodObj, rankFeats, geoMode, helpers, true);
+    const sorted = assignRanks(placeRows, isNeutral ? 'higher_better' : dir);
     const meRow = sorted.find((r) => r.fid === fid) || null;
     const stNum = meRow ? meRow.val : null;
-    const natRaw = periodObj ? periodObj.national_value : null;
-    const natNum = (natRaw != null && natRaw !== '' && Number.isFinite(Number(natRaw))) ? Number(natRaw) : null;
+    const matchedStateDs = resolveMatchedStateDs(ds, geoMode, stateDatasets, helpers, onNeedReload);
+    const natNum = getOfficialPeriodNum(periodObj, matchedStateDs, periodLabel);
 
-    // BLOCK 1: Three tiles (<State> | India | Rank), omitting Rank when Neutral
+    // BLOCK 1: Three tiles (<Place> | India | Rank), omitting Rank when Neutral
     let stTone = 'neutral';
     if (!isNeutral && stNum != null && natNum != null && Math.abs(stNum - natNum) > 1e-12) {
       stTone = outcomeTone(stNum - natNum, dir);
@@ -602,7 +693,7 @@
       const rcKeys = [topicKey].concat(spec.related);
       const rcRows = [];
       rcKeys.forEach((tk, idx) => {
-        const rDs = idx === 0 ? ds : findTotalDsForTopic(tk, stateDatasets);
+        const rDs = idx === 0 ? ds : findTotalDsForTopic(tk, activeDsPool);
         if (!rDs) return;
         if (!rDs.series) {
           queueSeriesLoad(rDs, helpers, onNeedReload);
@@ -612,8 +703,8 @@
         if (!rPeriod || !rPeriod.values) return;
         const rDir = getDir(rDs);
         if (rDir === 'neutral') return;
-        const rStateRows = getPeriodNumericStates(rPeriod, stateFeatures, helpers);
-        const rSorted = assignRanks(rStateRows, rDir);
+        const rPlaceRows = getPeriodNumericPlaces(rPeriod, rankFeats, geoMode, helpers, true);
+        const rSorted = assignRanks(rPlaceRows, rDir);
         const rMe = rSorted.find((x) => x.fid === fid);
         if (!rMe || rSorted.length < 2) return;
         // Rank 1 is at far right ("Best"), worst rank is at far left ("Worst")
@@ -655,37 +746,65 @@
       }
     }
 
-    // BLOCK 3: Within the <region>
+    // BLOCK 3: Within the <region> (states) OR Within <Parent State> (districts)
     let block3Html = '';
-    const myRegion = getRegionForState(stateName);
-    if (myRegion && stateRows.length) {
-      const regRows = stateRows.filter((r) => r.region && r.region.key === myRegion.key);
-      const regSorted = regRows.slice().sort((a, b) => (isNeutral ? b.val - a.val : (dir === 'lower_better' ? a.val - b.val : b.val - a.val)));
-      if (regSorted.length) {
-        const regMax = ds.unit === '%' ? 100 : Math.max(...regSorted.map((r) => Math.abs(r.val)), 1e-9);
-        block3Html = `
-          <section class="ianv2-block">
-            <div class="ianv2-sec-hdr"><span class="ianv2-sec-title">Within the ${esc(myRegion.label)}</span></div>
-            <div class="ianv2-bar-list">
-              ${regSorted.map((r) => {
-                const isMe = r.fid === fid;
-                const w = Math.max(3, Math.min(100, (Math.abs(r.val) / Math.max(1e-9, regMax)) * 100));
-                return `
-                  <button type="button" class="ianv2-hbar-row ${isMe ? 'is-me' : ''}" data-ianv2-state="${esc(r.fid)}">
-                    <span class="ianv2-hbar-name">${esc(r.name)}</span>
-                    <span class="ianv2-hbar-track"><span class="ianv2-hbar-fill ${isMe ? 'is-accent' : 'is-grey'}" style="width:${w.toFixed(1)}%"></span></span>
-                    <strong class="ianv2-hbar-val">${esc(fmtVal(r.val, ds, helpers))}</strong>
-                  </button>`;
-              }).join('')}
-            </div>
-          </section>`;
+    if (isDist) {
+      const parentName = (meRow && meRow.parentState) || (helpers.parentStateFn ? helpers.parentStateFn(geoMode, feat) : '');
+      const parentKey = parentName ? (helpers.canonStateFn ? helpers.canonStateFn(parentName) : norm(parentName)) : '';
+      if (parentKey && placeRows.length) {
+        const peerRows = placeRows.filter((r) => (helpers.canonStateFn ? helpers.canonStateFn(r.parentState) : norm(r.parentState)) === parentKey);
+        const peerSorted = peerRows.slice().sort((a, b) => (isNeutral ? b.val - a.val : (dir === 'lower_better' ? a.val - b.val : b.val - a.val)));
+        if (peerSorted.length) {
+          const peerMax = ds.unit === '%' ? 100 : Math.max(...peerSorted.map((r) => Math.abs(r.val)), 1e-9);
+          block3Html = `
+            <section class="ianv2-block">
+              <div class="ianv2-sec-hdr"><span class="ianv2-sec-title">Within ${esc(parentName)} (${peerSorted.length})</span></div>
+              <div class="ianv2-bar-list">
+                ${peerSorted.map((r) => {
+                  const isMe = r.fid === fid;
+                  const w = Math.max(3, Math.min(100, (Math.abs(r.val) / Math.max(1e-9, peerMax)) * 100));
+                  return `
+                    <button type="button" class="ianv2-hbar-row ${isMe ? 'is-me' : ''}" data-ianv2-state="${esc(r.fid)}">
+                      <span class="ianv2-hbar-name">${esc(r.name)}</span>
+                      <span class="ianv2-hbar-track"><span class="ianv2-hbar-fill ${isMe ? 'is-accent' : 'is-grey'}" style="width:${w.toFixed(1)}%"></span></span>
+                      <strong class="ianv2-hbar-val">${esc(fmtVal(r.val, ds, helpers))}</strong>
+                    </button>`;
+                }).join('')}
+              </div>
+            </section>`;
+        }
+      }
+    } else {
+      const myRegion = getRegionForState(stateName);
+      if (myRegion && placeRows.length) {
+        const regRows = placeRows.filter((r) => r.region && r.region.key === myRegion.key);
+        const regSorted = regRows.slice().sort((a, b) => (isNeutral ? b.val - a.val : (dir === 'lower_better' ? a.val - b.val : b.val - a.val)));
+        if (regSorted.length) {
+          const regMax = ds.unit === '%' ? 100 : Math.max(...regSorted.map((r) => Math.abs(r.val)), 1e-9);
+          block3Html = `
+            <section class="ianv2-block">
+              <div class="ianv2-sec-hdr"><span class="ianv2-sec-title">Within the ${esc(myRegion.label)}</span></div>
+              <div class="ianv2-bar-list">
+                ${regSorted.map((r) => {
+                  const isMe = r.fid === fid;
+                  const w = Math.max(3, Math.min(100, (Math.abs(r.val) / Math.max(1e-9, regMax)) * 100));
+                  return `
+                    <button type="button" class="ianv2-hbar-row ${isMe ? 'is-me' : ''}" data-ianv2-state="${esc(r.fid)}">
+                      <span class="ianv2-hbar-name">${esc(r.name)}</span>
+                      <span class="ianv2-hbar-track"><span class="ianv2-hbar-fill ${isMe ? 'is-accent' : 'is-grey'}" style="width:${w.toFixed(1)}%"></span></span>
+                      <strong class="ianv2-hbar-val">${esc(fmtVal(r.val, ds, helpers))}</strong>
+                    </button>`;
+                }).join('')}
+              </div>
+            </section>`;
+        }
       }
     }
 
-    // BLOCK 4: Closest states by value (selected state + 3 nearest)
+    // BLOCK 4: Closest states/districts by value (selected + 3 nearest)
     let block4Html = '';
-    if (stNum != null && stateRows.length >= 2) {
-      const others = stateRows.filter((r) => r.fid !== fid)
+    if (stNum != null && placeRows.length >= 2) {
+      const others = placeRows.filter((r) => r.fid !== fid)
         .map((r) => Object.assign({}, r, { diff: Math.abs(r.val - stNum) }))
         .sort((a, b) => a.diff - b.diff)
         .slice(0, 3);
@@ -694,14 +813,14 @@
         const cMax = ds.unit === '%' ? 100 : Math.max(...group.map((r) => Math.abs(r.val)), 1e-9);
         block4Html = `
           <section class="ianv2-block">
-            <div class="ianv2-sec-hdr"><span class="ianv2-sec-title">Closest states by value</span></div>
+            <div class="ianv2-sec-hdr"><span class="ianv2-sec-title">Closest ${isDist ? 'districts' : 'states'} by value</span></div>
             <div class="ianv2-bar-list">
               ${group.map((r) => {
                 const isMe = r.fid === fid;
                 const w = Math.max(3, Math.min(100, (Math.abs(r.val) / Math.max(1e-9, cMax)) * 100));
                 return `
                   <button type="button" class="ianv2-hbar-row ${isMe ? 'is-me' : ''}" data-ianv2-state="${esc(r.fid)}">
-                    <span class="ianv2-hbar-name">${esc(r.name)}</span>
+                    <span class="ianv2-hbar-name">${esc(r.displayName)}</span>
                     <span class="ianv2-hbar-track"><span class="ianv2-hbar-fill ${isMe ? 'is-accent' : 'is-grey'}" style="width:${w.toFixed(1)}%"></span></span>
                     <strong class="ianv2-hbar-val">${esc(fmtVal(r.val, ds, helpers))}</strong>
                   </button>`;
@@ -720,7 +839,7 @@
         .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
       const rankTiles = [];
       periodsAsc.forEach((p) => {
-        const pRows = getPeriodNumericStates(p, stateFeatures, helpers);
+        const pRows = getPeriodNumericPlaces(p, rankFeats, geoMode, helpers, true);
         if (pRows.length < 2) return;
         const pSorted = assignRanks(pRows, dir);
         const hit = pSorted.find((r) => r.fid === fid);
@@ -791,30 +910,70 @@
     return buildHeaderHtml(ds, helpers) + block1Html + block2Html + block3Html + block4Html + block5Html + block6Html;
   }
 
-  function render({ container, activeDs, target, stateFeatures, stateDatasets, helpers, onSelectStateFid, onNeedReload }) {
+  function render(opts) {
+    const {
+      container,
+      activeDs,
+      target,
+      geoMode = 'states',
+      allFeatures = [],
+      scopedFeatures = [],
+      stateScopeName = '',
+      stateFeatures = [],
+      stateDatasets = [],
+      districtFeatures = [],
+      districtDatasets = [],
+      helpers,
+      onSelectStateFid,
+      onSelectFeatureFid,
+      onNeedReload
+    } = opts || {};
     if (!container) return;
+    const selectFn = onSelectFeatureFid || onSelectStateFid;
     const html = target
-      ? buildStateHtml({ ds: activeDs, feat: target.feature, stateName: target.label, stateFeatures, stateDatasets, helpers, onNeedReload })
-      : buildNationalHtml({ ds: activeDs, stateFeatures, stateDatasets, helpers, onNeedReload });
+      ? buildStateHtml({
+          ds: activeDs,
+          geoMode,
+          feat: target.feature,
+          stateName: target.label,
+          allFeatures,
+          stateFeatures,
+          stateDatasets,
+          districtFeatures,
+          districtDatasets,
+          helpers,
+          onNeedReload
+        })
+      : buildNationalHtml({
+          ds: activeDs,
+          geoMode,
+          allFeatures,
+          scopedFeatures,
+          stateScopeName,
+          stateFeatures,
+          stateDatasets,
+          helpers,
+          onNeedReload
+        });
 
     container.innerHTML = `<div class="ianv2-root">${html}</div>`;
 
-    // Toggle Show all states / Top 5 & Bottom 5
+    // Toggle Show all states/districts / Top 5 & Bottom 5
     const toggleBtn = container.querySelector('#ianv2-toggle-all');
     if (toggleBtn) {
       toggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         _showAllFurthest = !_showAllFurthest;
-        render({ container, activeDs, target, stateFeatures, stateDatasets, helpers, onSelectStateFid, onNeedReload });
+        render(opts);
       });
     }
 
-    // Wire state navigation clicks (tiles, gap rows, region bars, closest states, urban-rural top 3)
+    // Wire feature navigation clicks (tiles, gap rows, peer bars, closest places, urban-rural top 3)
     container.querySelectorAll('[data-ianv2-state]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const sfid = btn.dataset.ianv2State;
-        if (sfid && onSelectStateFid) onSelectStateFid(sfid);
+        if (sfid && selectFn) selectFn(sfid);
       });
     });
 

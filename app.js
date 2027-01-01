@@ -668,6 +668,7 @@
 
   const state = {
     indiaDetailsV2: true,
+    districtDetailsV2: true,
     view: 'map', // 'geo' | 'map' | 'districts' | 'constituencies' | 'assembly' | 'database'
     drilledState: null, // null when viewing All India states, or state ST_NM when drilled into districts
     assemblyState: '', // '' = 26-state Assembly picker; else canonical state display name
@@ -3609,8 +3610,6 @@
             ${subRight ? `<span>${escapeHtml(subRight)}</span>` : ''}
           </div>`;
       }
-      const pts = buildSeriesPointsForLocation(activeDs, fid);
-      if (pts.length >= 2) html += buildSparklineSvg(pts, null, cmp, 'hc-spark-grad', 38, getIndicatorAccentColor(activeDs, v));
       return html;
     }
 
@@ -3627,8 +3626,6 @@
           <span>Value: <strong>${escapeHtml(formatDatasetValue(rec.rawValue, activeDs, true, 'value'))}</strong></span>
           ${dBadge ? `<span class="${dBadge.cls}">${escapeHtml(dBadge.text)}</span>` : ''}
         </div>`;
-      const pts = buildSeriesPointsForLocation(activeDs, fid);
-      if (pts.length >= 2) html += buildSparklineSvg(pts, activeDs.year, null, 'hc-spark-grad', 38, getIndicatorAccentColor(activeDs, v));
       return html;
     }
 
@@ -3656,10 +3653,6 @@
     html += `<div class="hc-val">${escapeHtml(valStr)}</div>`;
     if (rankStr || rightSubHtml) {
       html += `<div class="hc-sub"><span>${escapeHtml(rankStr)}</span>${rightSubHtml}</div>`;
-    }
-    const pts = buildSeriesPointsForLocation(activeDs, fid);
-    if (pts.length >= 2) {
-      html += buildSparklineSvg(pts, activeDs.year, null, 'hc-spark-grad', 40, getIndicatorAccentColor(activeDs, v));
     }
     return html;
   }
@@ -6932,11 +6925,10 @@
 
     const legendInfoBtn = $('legend-info-btn');
     const legendDefBox = $('legend-def-box');
+    const isIndiaV2 = Boolean(state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && currentGeoMode() === 'states');
+    const isDistV2 = Boolean(state.districtDetailsV2 && state.view === 'districts' && currentGeoMode() === 'districts');
     const showLegendInfo = Boolean(
-      state.indiaDetailsV2 &&
-      state.view === 'map' &&
-      !state.drilledState &&
-      currentGeoMode() === 'states' &&
+      (isIndiaV2 || isDistV2) &&
       window.IndiaDetailsV2 &&
       window.IndiaDetailsV2.hasDefinition &&
       window.IndiaDetailsV2.hasDefinition(activeDs)
@@ -9896,10 +9888,12 @@
 
     const dropdownEl = $('details-dropdown');
     const isIndiaV2 = Boolean(state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && currentGeoMode() === 'states');
+    const isDistV2 = Boolean(state.districtDetailsV2 && state.view === 'districts' && currentGeoMode() === 'districts');
+    const isV2Panel = isIndiaV2 || isDistV2;
     if (dropdownEl) {
       dropdownEl.classList.toggle('is-national-const', isNationalConst);
-      dropdownEl.classList.toggle('is-hide-eyebrow', isNationalConst || isIndiaV2);
-      dropdownEl.classList.toggle('is-india-v2', isIndiaV2);
+      dropdownEl.classList.toggle('is-hide-eyebrow', isNationalConst || isV2Panel);
+      dropdownEl.classList.toggle('is-india-v2', isV2Panel);
     }
 
     document.querySelectorAll('.details-tab').forEach((btn) => {
@@ -9950,34 +9944,49 @@
     const backBtn = $('details-back-india-btn');
     const recordsList = $('details-records-list');
 
-    if (state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && ctx.mode === 'states' && window.IndiaDetailsV2) {
+    const isIndiaV2 = Boolean(state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && ctx.mode === 'states');
+    const isDistV2 = Boolean(state.districtDetailsV2 && state.view === 'districts' && ctx.mode === 'districts');
+    if ((isIndiaV2 || isDistV2) && window.IndiaDetailsV2) {
+      const geoMode = ctx.mode;
+      const isDist = geoMode === 'districts';
+      const stateScopeName = isDist ? (state.stateFilter || '') : '';
       if (target) {
         const isPinned = Boolean(
           state.pinnedSelection &&
-          featureId('states', target.feature) === featureId(state.pinnedSelection.mode, state.pinnedSelection.feature)
+          featureId(geoMode, target.feature) === featureId(state.pinnedSelection.mode, state.pinnedSelection.feature)
         );
         if (pinBadgeEl) pinBadgeEl.classList.toggle('hidden', !isPinned);
         if (backBtn) {
           backBtn.classList.remove('hidden');
-          backBtn.textContent = '← India';
+          backBtn.textContent = isDist && stateScopeName ? `← ${stateScopeName}` : '← India';
         }
         if (eyebrowEl) eyebrowEl.textContent = '';
         if (titleEl) titleEl.textContent = target.label;
         if (codeBadgeEl) {
-          const stCode = featureStateCode(target.feature);
+          const stCode = isDist
+            ? (target.parentState ? featureStateCode({ properties: { ST_NM: target.parentState } }) : '')
+            : featureStateCode(target.feature);
           codeBadgeEl.textContent = stCode;
           codeBadgeEl.classList.toggle('hidden', !stCode);
         }
         if (subEl) {
-          subEl.textContent = '';
-          subEl.classList.add('hidden');
+          const subTxt = isDist && target.parentState ? target.parentState : '';
+          subEl.textContent = subTxt;
+          subEl.classList.toggle('hidden', !subTxt);
         }
       } else {
         if (pinBadgeEl) pinBadgeEl.classList.add('hidden');
-        if (codeBadgeEl) codeBadgeEl.classList.add('hidden');
-        if (backBtn) backBtn.classList.add('hidden');
+        if (codeBadgeEl) {
+          const scopeCode = isDist && stateScopeName ? featureStateCode({ properties: { ST_NM: stateScopeName } }) : '';
+          codeBadgeEl.textContent = scopeCode;
+          codeBadgeEl.classList.toggle('hidden', !scopeCode);
+        }
+        if (backBtn) {
+          backBtn.classList.toggle('hidden', !(isDist && stateScopeName));
+          if (isDist && stateScopeName) backBtn.textContent = '← India';
+        }
         if (eyebrowEl) eyebrowEl.textContent = '';
-        if (titleEl) titleEl.textContent = 'India';
+        if (titleEl) titleEl.textContent = isDist && stateScopeName ? stateScopeName : 'India';
         if (subEl) {
           subEl.textContent = '';
           subEl.classList.add('hidden');
@@ -9985,14 +9994,26 @@
       }
       if (exploreFooter) exploreFooter.classList.add('hidden');
 
-      const selectStateByFid = (fid) => {
-        const feats = (allData.states && allData.states.features) || ctx.features || [];
-        const feat = feats.find((f) => featureId('states', f) === fid);
+      const allModeFeatures = isDist
+        ? ((allData.districts && allData.districts.features) || ctx.features || [])
+        : ((allData.states && allData.states.features) || ctx.features || []);
+
+      const selectPlaceByFid = (fid) => {
+        const feat = allModeFeatures.find((f) => featureId(geoMode, f) === fid);
         if (!feat) return;
         state.hoverPreview = null;
-        const curFid = state.pinnedSelection ? featureId('states', state.pinnedSelection.feature) : '';
+        if (isDist && state.stateFilter) {
+          const featSt = featureParentState('districts', feat);
+          if (featSt && canonicalStateKey(featSt) !== canonicalStateKey(state.stateFilter)) {
+            state.stateFilter = '';
+            const filterEl = $('state-filter');
+            if (filterEl) filterEl.value = '';
+            renderActiveMapLayer(false);
+          }
+        }
+        const curFid = state.pinnedSelection ? featureId(geoMode, state.pinnedSelection.feature) : '';
         if (curFid !== fid) {
-          handleFeatureClick('states', feat);
+          handleFeatureClick(geoMode, feat);
         } else {
           renderDetailsDropdown();
         }
@@ -10003,16 +10024,24 @@
         featName: featureName,
         parentStateFn: featureParentState,
         canonStateFn: canonicalStateKey,
+        stateCodeByNameFn: (stNm) => (stNm ? featureStateCode({ properties: { ST_NM: stNm } }) : ''),
         indName: (ds) => {
           const info = parseIndicatorVariant(ds);
           return (info && info.groupName) || (ds && ds.name) || '';
         },
-        getSiblings: getStateVariantSiblings,
+        getSiblings: (ds) => (isDist ? null : getStateVariantSiblings(ds)),
         matchDistrictDs: findMatchingIndicatorAcrossLevels,
+        matchStateDs: findMatchingIndicatorAcrossLevels,
         ensureDistrictsReady: async () => {
           await Promise.all([
             ensureScriptData('districts'),
             ensureModeIndicatorsLoaded('districts')
+          ]);
+        },
+        ensureStatesReady: async () => {
+          await Promise.all([
+            ensureScriptData('states'),
+            ensureModeIndicatorsLoaded('states')
           ]);
         },
         ensureSeriesLoaded,
@@ -10023,7 +10052,7 @@
       };
 
       if (state.detailsTab === 'records') {
-        const viewCtx = curActiveDs ? (state.activeViewResult || computeViewData(curActiveDs, ctx.features, 'states')) : null;
+        const viewCtx = curActiveDs ? (state.activeViewResult || computeViewData(curActiveDs, ctx.features, geoMode)) : null;
         if (curActiveDs && !curActiveDs.series) {
           ensureSeriesLoaded(curActiveDs).then(() => {
             if (state.detailsOpen) renderDetailsDropdown();
@@ -10033,18 +10062,23 @@
           container: recordsList,
           activeDs: curActiveDs,
           target,
-          stateFeatures: (allData.states && allData.states.features) || ctx.features || [],
+          geoMode,
+          allFeatures: allModeFeatures,
+          scopedFeatures: ctx.features || [],
+          stateScopeName,
+          stateFeatures: (allData.states && allData.states.features) || [],
           stateDatasets: datasetsForMode('states'),
           districtDatasets: datasetsForMode('districts'),
           districtFeatures: (allData.districts && allData.districts.features) || [],
           viewCtx,
           helpers: v2Helpers,
-          onSelectStateFid: selectStateByFid,
+          onSelectStateFid: selectPlaceByFid,
+          onSelectFeatureFid: selectPlaceByFid,
           onSelectIndicatorId: async (indId) => {
-            const ds = datasetsForMode('states').find((d) => d.id === indId);
+            const ds = datasetsForMode(geoMode).find((d) => d.id === indId);
             if (!ds) return;
             const seq = ++state.seriesLoadSeq;
-            state.activeMetricByMode.states = ds.id;
+            state.activeMetricByMode[geoMode] = ds.id;
             await ensureSeriesLoaded(ds);
             if (seq !== state.seriesLoadSeq) return;
             await ensureActiveValuesLoaded(ds, '');
@@ -10065,15 +10099,24 @@
             container: $('analysis-content'),
             activeDs: curActiveDs,
             target,
-            stateFeatures: (allData.states && allData.states.features) || ctx.features || [],
+            geoMode,
+            allFeatures: allModeFeatures,
+            scopedFeatures: ctx.features || [],
+            stateScopeName,
+            stateFeatures: (allData.states && allData.states.features) || [],
             stateDatasets: datasetsForMode('states'),
+            districtFeatures: (allData.districts && allData.districts.features) || [],
+            districtDatasets: datasetsForMode('districts'),
             helpers: v2Helpers,
-            onSelectStateFid: selectStateByFid,
+            onSelectStateFid: selectPlaceByFid,
+            onSelectFeatureFid: selectPlaceByFid,
             onNeedReload: onNeedV2Reload
           });
         } else {
           renderAnalysisTab(ctx, target);
         }
+      } else if (state.detailsTab === 'rankings' && isDist) {
+        renderRankingsTab(ctx);
       }
 
       if (bodyEl && prevScroll > 0) {
@@ -17187,10 +17230,17 @@
     // Drill-down actions inside map and Details dropdown
     $('back-to-india').addEventListener('click', exitDrillToAllIndia);
     $('details-back-india-btn').addEventListener('click', () => {
-      if (state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && currentGeoMode() === 'states') {
+      const isIndiaV2 = state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && currentGeoMode() === 'states';
+      const isDistV2 = state.districtDetailsV2 && state.view === 'districts' && currentGeoMode() === 'districts';
+      if (isIndiaV2 || isDistV2) {
         state.hoverPreview = null;
         if (state.pinnedSelection) {
           clearPinnedSelection();
+        } else if (isDistV2 && state.stateFilter) {
+          state.stateFilter = '';
+          const filterEl = $('state-filter');
+          if (filterEl) filterEl.value = '';
+          renderActiveMapLayer(true);
         } else if (state.detailsOpen) {
           renderDetailsDropdown();
         }
