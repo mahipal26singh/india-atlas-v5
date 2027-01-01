@@ -647,11 +647,30 @@
     { name: 'INDIAN OCEAN', lat: 4.0, lng: 78.5 }
   ];
 
+  const DEFAULT_MAP_APPEARANCE = {
+    showNames: true,
+    showCodes: false,
+    showNumbers: true,
+    showGrid: false,
+    scaleMode: 'all_periods',
+    vizMode: 'choropleth'
+  };
+
+  function createDefaultAppearanceByMode() {
+    return {
+      geo: Object.assign({}, DEFAULT_MAP_APPEARANCE),
+      states: Object.assign({}, DEFAULT_MAP_APPEARANCE),
+      districts: Object.assign({}, DEFAULT_MAP_APPEARANCE),
+      constituencies: Object.assign({}, DEFAULT_MAP_APPEARANCE),
+      assembly: Object.assign({}, DEFAULT_MAP_APPEARANCE)
+    };
+  }
+
   const state = {
+    indiaDetailsV2: true,
     view: 'map', // 'geo' | 'map' | 'districts' | 'constituencies' | 'assembly' | 'database'
     drilledState: null, // null when viewing All India states, or state ST_NM when drilled into districts
     assemblyState: '', // '' = 26-state Assembly picker; else canonical state display name
-    vizMode: 'choropleth', // 'choropleth' | 'bubbles'
     geoLegendCollapsed: false,
     physicalLayers: {
       mountains: true,
@@ -667,11 +686,7 @@
     _physHighlightMap: {},
     _physLeaveTimer: null,
     viewMode: 'value', // 'value' | 'abs_change' | 'pct_change' | 'rank'
-    scaleMode: 'all_periods', // 'all_periods' | 'current_period'
-    showNames: true,
-    showCodes: false,
-    showNumbers: true,
-    showGrid: false,
+    appearanceByMode: createDefaultAppearanceByMode(),
     posterMode: false,
     posterHeroMetric: 'auto',
     posterCustomIndTitle: '',
@@ -689,10 +704,14 @@
       hero: { west: 84, east: 90, north: 16, south: 10 },      // default J12..L14
       source: { west: 66, east: 76, north: 10, south: 8 }      // default A15..E15
     },
+    posterBoundsByScope: {},
     exploreOpen: false,
+    _exploreReturnView: 'map',
     exploreState: {
+      geoLevel: 'states',
       mode: 'maps',
       geoScope: '',
+      regionScope: '',
       indId: '',
       slots: [],
       fromPeriod: '',
@@ -702,6 +721,7 @@
       corrYPeriod: '',
       compareBy: 'states',
       compareStates: ['Rajasthan', 'Maharashtra', 'Kerala'],
+      compareItems: [],
       compareRegionMode: 'single',
       compareRegion: 'North India',
       compareRegionA: 'North India',
@@ -710,6 +730,9 @@
       compareGroupB: ['Kerala', 'Tamil Nadu', 'Karnataka', 'Andhra Pradesh'],
       compareGroupMenuOpen: '',
       compareGroupSearch: '',
+      compareItemGroupMode: 'two_groups',
+      compareItemGroupA: '',
+      compareItemGroupB: '',
       compareFromPeriod: '',
       compareToPeriod: ''
     },
@@ -869,6 +892,8 @@
   let activeLayer = null;
   let hoverOutlineLayer = null;
   let hoverOutlineRenderer = null;
+  let selectedOutlineLayer = null;
+  let selectedOutlineRenderer = null;
   let stateOutlineLayer = null;
   let stateBackdropLayer = null;
   let districtBgLayer = null;
@@ -976,6 +1001,17 @@
     return `${prefix}:${canonicalStateKey(featureParentState(mode, feature))}:${normText(featureName(mode, feature))}:${p.pc_id || ''}`;
   }
 
+  function getMapAppearance(modeArg = currentGeoMode()) {
+    const key = ['geo', 'states', 'districts', 'constituencies', 'assembly'].includes(modeArg) ? modeArg : 'states';
+    if (!state.appearanceByMode || typeof state.appearanceByMode !== 'object') {
+      state.appearanceByMode = createDefaultAppearanceByMode();
+    }
+    if (!state.appearanceByMode[key] || typeof state.appearanceByMode[key] !== 'object') {
+      state.appearanceByMode[key] = Object.assign({}, DEFAULT_MAP_APPEARANCE);
+    }
+    return state.appearanceByMode[key];
+  }
+
   function currentGeoMode() {
     if (state.view === 'geo') return 'geo';
     if (state.view === 'assembly') return 'assembly';
@@ -1019,17 +1055,24 @@
           if (p.latestPrefByMode) Object.assign(state.latestPrefByMode, p.latestPrefByMode);
           if (p.comparePeriodsByInd) Object.assign(state.comparePeriodsByInd, p.comparePeriodsByInd);
           if (['value', 'abs_change', 'pct_change', 'rank'].includes(p.viewMode)) state.viewMode = p.viewMode;
-          if (['choropleth', 'bubbles'].includes(p.vizMode)) state.vizMode = p.vizMode;
           if (typeof p.geoLegendCollapsed === 'boolean') state.geoLegendCollapsed = p.geoLegendCollapsed;
           if (p.physicalLayers && typeof p.physicalLayers === 'object') {
             Object.assign(state.physicalLayers, p.physicalLayers);
           }
-          if (['all_periods', 'current_period'].includes(p.scaleMode)) state.scaleMode = p.scaleMode;
           if (['0.5', '1', '2'].includes(String(p.timelineSpeed))) state.timelineSpeed = String(p.timelineSpeed);
-          if (typeof p.showNames === 'boolean') state.showNames = p.showNames;
-          if (typeof p.showCodes === 'boolean') state.showCodes = p.showCodes;
-          if (typeof p.showNumbers === 'boolean') state.showNumbers = p.showNumbers;
-          if (typeof p.showGrid === 'boolean') state.showGrid = p.showGrid;
+          if (p.appearanceByMode && typeof p.appearanceByMode === 'object') {
+            ['geo', 'states', 'districts', 'constituencies', 'assembly'].forEach((mk) => {
+              const src = p.appearanceByMode[mk];
+              if (!src || typeof src !== 'object') return;
+              const dst = getMapAppearance(mk);
+              if (typeof src.showNames === 'boolean') dst.showNames = src.showNames;
+              if (typeof src.showCodes === 'boolean') dst.showCodes = src.showCodes;
+              if (typeof src.showNumbers === 'boolean') dst.showNumbers = src.showNumbers;
+              if (typeof src.showGrid === 'boolean') dst.showGrid = src.showGrid;
+              if (['all_periods', 'current_period'].includes(src.scaleMode)) dst.scaleMode = src.scaleMode;
+              if (['choropleth', 'bubbles'].includes(src.vizMode)) dst.vizMode = src.vizMode;
+            });
+          }
         }
       } else {
         const rawActive = localStorage.getItem(ACTIVE_METRIC_STORAGE_KEY);
@@ -1058,15 +1101,10 @@
         latestPrefByMode: state.latestPrefByMode,
         comparePeriodsByInd: state.comparePeriodsByInd,
         viewMode: state.viewMode,
-        vizMode: state.vizMode,
         geoLegendCollapsed: state.geoLegendCollapsed,
         physicalLayers: state.physicalLayers,
-        scaleMode: state.scaleMode,
         timelineSpeed: state.timelineSpeed,
-        showNames: state.showNames,
-        showCodes: state.showCodes,
-        showNumbers: state.showNumbers,
-        showGrid: state.showGrid
+        appearanceByMode: state.appearanceByMode
       }));
     } catch {
       // ignore
@@ -1200,6 +1238,8 @@
     return filtered.length ? filtered : (ds.periods || rawPeriods).filter((p) => !p.is_latest_composite);
   }
 
+  const _seriesInFlightById = new Map();
+
   async function ensureSeriesLoaded(ds, force = false) {
     if (!ds) return null;
     if (!force && state.seriesByIndicator[ds.numericId]) {
@@ -1217,16 +1257,31 @@
       }
       return ds.series;
     }
-    const ilQs = ds.mode === 'assembly' ? '&include_latest=1' : '';
-    const resp = await fetch(`/api/map/series?indicator_id=${encodeURIComponent(ds.numericId)}${ilQs}`);
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    const periodMap = {};
-    (data.periods || []).forEach((p) => {
-      periodMap[p.label] = p;
-    });
-    const series = Object.assign({}, data, { periodMap });
-    state.seriesByIndicator[ds.numericId] = series;
+    const reqKey = `${ds.numericId}::${ds.mode === 'assembly' ? '1' : '0'}`;
+    let reqPromise = !force ? _seriesInFlightById.get(reqKey) : null;
+    if (!reqPromise) {
+      const ilQs = ds.mode === 'assembly' ? '&include_latest=1' : '';
+      reqPromise = (async () => {
+        const resp = await fetch(`/api/map/series?indicator_id=${encodeURIComponent(ds.numericId)}${ilQs}`);
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        const periodMap = {};
+        (data.periods || []).forEach((p) => {
+          periodMap[p.label] = p;
+        });
+        const series = Object.assign({}, data, { periodMap });
+        state.seriesByIndicator[ds.numericId] = series;
+        return series;
+      })().finally(() => {
+        if (_seriesInFlightById.get(reqKey) === reqPromise) {
+          _seriesInFlightById.delete(reqKey);
+        }
+      });
+      if (!force) _seriesInFlightById.set(reqKey, reqPromise);
+    }
+    const series = await reqPromise;
+    if (!series) return null;
+    const data = series;
     if (ds.mode === 'assembly' && state.assemblyState) {
       const prefix = `ac:${canonicalStateKey(state.assemblyState)}:`;
       const scopedPeriods = (data.periods || []).filter((p) =>
@@ -1648,7 +1703,12 @@
     const hoverOutlinePane = map.createPane('hoverOutlinePane');
     hoverOutlinePane.style.zIndex = 430;
     hoverOutlinePane.style.pointerEvents = 'none';
-    hoverOutlineRenderer = L.svg({ pane: 'hoverOutlinePane' });
+    hoverOutlineRenderer = L.canvas({ pane: 'hoverOutlinePane', padding: 0.25 });
+
+    const selectedOutlinePane = map.createPane('selectedOutlinePane');
+    selectedOutlinePane.style.zIndex = 432;
+    selectedOutlinePane.style.pointerEvents = 'none';
+    selectedOutlineRenderer = L.canvas({ pane: 'selectedOutlinePane', padding: 0.25 });
 
     const physicalLayerPane = map.createPane('physicalLayerPane');
     physicalLayerPane.style.zIndex = 435;
@@ -1676,21 +1736,21 @@
 
     map.on('zoomanim', () => {
       const ov = $('grid-overlay');
-      if (ov && state.showGrid) ov.style.opacity = '0';
+      if (ov && getMapAppearance().showGrid) ov.style.opacity = '0';
       const pov = $('poster-overlay-layer');
       if (pov && state.posterMode) pov.style.opacity = '0';
     });
 
     map.on('move zoom', () => {
       if (state.view === 'database') return;
-      if (state.showGrid) {
+      if (getMapAppearance().showGrid) {
         if (geoGridLayer && map.hasLayer(geoGridLayer) && !geoGridLayer._ensureCoversViewport()) {
           geoGridLayer._reset();
         }
         if (!state._gridMoveRaf) {
           state._gridMoveRaf = requestAnimationFrame(() => {
             state._gridMoveRaf = null;
-            if (state.showGrid && !map._animatingZoom) renderGridAxisOverlay();
+            if (getMapAppearance().showGrid && !map._animatingZoom) renderGridAxisOverlay();
           });
         }
       }
@@ -1718,7 +1778,7 @@
         positionPosterCards();
       }
       updateMapLabels();
-      if (state.showGrid) {
+      if (getMapAppearance().showGrid) {
         const ov = $('grid-overlay');
         if (ov) ov.style.opacity = '';
         renderGridAxisOverlay();
@@ -1726,7 +1786,7 @@
     });
 
     map.on('mousemove', (ev) => {
-      if (state.showGrid && state.view !== 'database' && ev && ev.latlng) {
+      if (getMapAppearance().showGrid && state.view !== 'database' && ev && ev.latlng) {
         updateGridCursorReadout(ev.latlng);
       }
       if (state._mapMoving || state.view === 'database' || !state._hitIndex) return;
@@ -1751,7 +1811,7 @@
     });
 
     map.getContainer().addEventListener('mouseleave', () => {
-      if ($('grid-coord-pill') && state.showGrid) updateGridCursorReadout(null);
+      if ($('grid-coord-pill') && getMapAppearance().showGrid) updateGridCursorReadout(null);
       if (state._hoverMoveRaf) {
         cancelAnimationFrame(state._hoverMoveRaf);
         state._hoverMoveRaf = null;
@@ -1798,7 +1858,7 @@
 
     window.addEventListener('resize', () => {
       if (map) map.invalidateSize();
-      if (state.showGrid) renderGridOverlay();
+      if (getMapAppearance().showGrid) renderGridOverlay();
       if (state.posterMode) positionPosterCards();
       updateMapLabels();
     });
@@ -2182,6 +2242,7 @@
 
   function attachUnitString(numText, unit) {
     if (!unit) return numText;
+    if (/^per\s+/i.test(unit)) return numText;
     if (unit === '%') return `${numText}%`;
     if (unit === '₹' || unit === 'Rs' || unit === 'INR') {
       return unit === '₹' ? `₹${numText}` : `${unit} ${numText}`;
@@ -2208,6 +2269,8 @@
     const rawUnit = dataset && dataset.unit ? String(dataset.unit).trim() : '';
     const unit = rawUnit || (fmt === 'percent' || fmt === 'percentage' ? '%' : (fmt === 'currency' ? '₹' : ''));
 
+    const isPerRate = /^per\s+/i.test(unit);
+
     if (view === 'pct_change') {
       const sign = num > 0 ? '+' : num < 0 ? '-' : '';
       const txt = stripTrailingZeros(Math.abs(num).toFixed(2));
@@ -2218,7 +2281,8 @@
       const sign = num > 0 ? '+' : num < 0 ? '-' : '';
       const absNum = Math.abs(num);
       let numText;
-      if (fmt === 'integer') numText = formatCleanNumber(Math.round(absNum), 0);
+      if (isPerRate) numText = absNum.toFixed(1);
+      else if (fmt === 'integer') numText = formatCleanNumber(Math.round(absNum), 0);
       else if (fmt === 'decimal' || fmt === 'percent' || fmt === 'percentage') numText = formatCleanNumber(absNum, 2);
       else numText = compact ? formatCompactIndianNumber(absNum, unit) : formatCleanNumber(absNum, 2);
       if (unit === '%') return `${sign}${numText} pp`;
@@ -2228,7 +2292,9 @@
     const sign = num < 0 ? '-' : '';
     const absNum = Math.abs(num);
     let numText;
-    if (fmt === 'integer') {
+    if (isPerRate) {
+      numText = absNum.toFixed(1);
+    } else if (fmt === 'integer') {
       numText = formatCleanNumber(Math.round(absNum), 0);
     } else if (fmt === 'decimal' || fmt === 'percent' || fmt === 'percentage') {
       numText = formatCleanNumber(absNum, 2);
@@ -2457,7 +2523,7 @@
     const series = dataset.series;
     const useGlobalScale =
       view === 'value' &&
-      state.scaleMode === 'all_periods' &&
+      getMapAppearance(mode).scaleMode === 'all_periods' &&
       series &&
       Number.isFinite(Number(series.global_min)) &&
       Number.isFinite(Number(series.global_max)) &&
@@ -3761,18 +3827,32 @@
       strokeWeight = isPinned ? 2.8 : 2.1;
     }
 
-    hoverOutlineLayer = L.geoJSON(feat, {
-      pane: 'hoverOutlinePane',
-      renderer: hoverOutlineRenderer,
-      interactive: false,
-      style: {
-        fill: false,
-        stroke: true,
-        color: strokeColor,
-        weight: strokeWeight,
-        opacity: 1
+    let hoverLayer = state._hoverLayerCache && state._hoverLayerCache.get(`${mode}::${fid}`);
+    const styleObj = {
+      fill: false,
+      stroke: true,
+      color: strokeColor,
+      weight: strokeWeight,
+      opacity: 1
+    };
+    if (!hoverLayer) {
+      hoverLayer = L.geoJSON(feat, {
+        pane: 'hoverOutlinePane',
+        renderer: hoverOutlineRenderer,
+        interactive: false,
+        smoothFactor: mode === 'states' ? 1.5 : 1.0,
+        style: styleObj
+      });
+      if (!state._hoverLayerCache) state._hoverLayerCache = new Map();
+      if (state._hoverLayerCache.size >= 60) {
+        const firstKey = state._hoverLayerCache.keys().next().value;
+        state._hoverLayerCache.delete(firstKey);
       }
-    }).addTo(map);
+      state._hoverLayerCache.set(`${mode}::${fid}`, hoverLayer);
+    } else {
+      hoverLayer.setStyle(styleObj);
+    }
+    hoverOutlineLayer = hoverLayer.addTo(map);
   }
 
   function scheduleHoverPreviewClear() {
@@ -3863,7 +3943,7 @@
             parentState: featureParentState(mode, hit.feat)
           };
           if (state.detailsOpen) renderDetailsDropdown();
-        }, 90);
+        }, 150);
       }
     } else if (state.hoverTarget) {
       state.hoverTarget.clientX = clientX;
@@ -3884,12 +3964,58 @@
     );
   }
 
+  function clearSelectedOutline() {
+    if (selectedOutlineLayer && map) {
+      map.removeLayer(selectedOutlineLayer);
+      selectedOutlineLayer = null;
+    }
+  }
+
   function refreshLayerOutlines() {
     if (!activeLayer) return;
+    const gMode = currentGeoMode();
+    const curPinnedFeat = state.pinnedSelection && state.pinnedSelection.feature;
+    const curPinnedMode = (state.pinnedSelection && state.pinnedSelection.mode) || gMode;
+    const curPinnedFid = curPinnedFeat ? featureId(curPinnedMode, curPinnedFeat) : '';
+    const hasPartyHi = Boolean(
+      (gMode === 'constituencies' || (gMode === 'assembly' && state.assemblyState)) &&
+      (state.pcPinnedPartyKey || state.pcHoverPartyKey || state.pcHoverSeatFid)
+    );
+    if (!hasPartyHi && state._lastOutlineLayerRef === activeLayer && selectedOutlineRenderer && map) {
+      clearSelectedOutline();
+      if (curPinnedFeat && curPinnedFid) {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const activeDs = activeDatasetForMode(gMode);
+        const viewCtx = state.activeViewResult;
+        const vizPal = getIndicatorAccentColor(activeDs, viewCtx ? viewCtx.view : 'value');
+        const pinStroke = activeDs ? vizPal.chartColor : (isLight ? '#0f766e' : '#5eead4');
+        const cacheKey = `sel::${curPinnedMode}::${curPinnedFid}`;
+        let selLayer = state._hoverLayerCache && state._hoverLayerCache.get(cacheKey);
+        const selStyle = { fill: false, stroke: true, color: pinStroke, weight: 2.7, opacity: 1 };
+        if (!selLayer) {
+          selLayer = L.geoJSON(curPinnedFeat, {
+            pane: 'selectedOutlinePane',
+            renderer: selectedOutlineRenderer,
+            interactive: false,
+            smoothFactor: curPinnedMode === 'states' ? 1.4 : 1.0,
+            style: selStyle
+          });
+          if (!state._hoverLayerCache) state._hoverLayerCache = new Map();
+          state._hoverLayerCache.set(cacheKey, selLayer);
+        } else {
+          selLayer.setStyle(selStyle);
+        }
+        selectedOutlineLayer = selLayer.addTo(map);
+      }
+      state._lastPinnedOutlineFid = curPinnedFid;
+      return;
+    }
+    clearSelectedOutline();
     activeLayer.eachLayer((l) => {
       activeLayer.resetStyle(l);
     });
-    const gMode = currentGeoMode();
+    state._lastPinnedOutlineFid = curPinnedFid;
+    state._lastOutlineLayerRef = activeLayer;
     if ((gMode === 'constituencies' || (gMode === 'assembly' && state.assemblyState)) && !state.pinnedSelection && (state.pcPinnedPartyKey || state.pcHoverPartyKey || state.pcHoverSeatFid)) {
       applyConstituencyHighlight();
     }
@@ -4018,6 +4144,7 @@
         mode === 'geo' ? ensurePhysicalLayerData() : Promise.resolve(null),
         mode === 'geo' ? Promise.resolve(null) : ensureGlobalCategoryColorsLoaded(),
         mode === 'geo' ? Promise.resolve([]) : ensureModeIndicatorsLoaded(mode),
+        mode === 'districts' ? ensureModeIndicatorsLoaded('states') : Promise.resolve(null),
         mode === 'geo' ? Promise.resolve(null) : ensureHistoricalContextLoaded(mode),
         mode === 'constituencies'
           ? ensureConstituencyHoverBundle(isPre2008ConstituenciesActive() ? 'pre2008' : 'modern')
@@ -4955,8 +5082,9 @@
 
     // Disable Bubbles automatically when view isn't continuous numeric; Geo tab runs Physical Atlas
     const isGeoMode = renderMode === 'geo';
+    const appCfg = getMapAppearance(mode);
     const bubblesAllowed = !isGeoMode && Boolean(activeDs && viewCtx && (viewCtx.type === 'numeric' || viewCtx.type === 'diverging'));
-    const effectiveVizMode = isGeoMode ? 'geo' : ((state.vizMode === 'bubbles' && bubblesAllowed) ? 'bubbles' : 'choropleth');
+    const effectiveVizMode = isGeoMode ? 'geo' : ((appCfg.vizMode === 'bubbles' && bubblesAllowed) ? 'bubbles' : 'choropleth');
 
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     const isNationalDistricts = (renderMode === 'districts' && !state.drilledState && !state.stateFilter) || Boolean(isAllIndiaAssembly);
@@ -5094,6 +5222,7 @@
         activeLayer = null;
       }
       clearHoverHighlight();
+      clearSelectedOutline();
       if (stateOutlineLayer) {
         map.removeLayer(stateOutlineLayer);
         stateOutlineLayer = null;
@@ -5129,8 +5258,14 @@
 
       activeLayer = L.geoJSON(geoCollection, {
         interactive: false,
+        smoothFactor: renderMode === 'states' ? 1.4 : 1.0,
         style: styleFn
       }).addTo(map);
+      if (state._hoverLayerCache) state._hoverLayerCache.clear();
+      state._lastOutlineLayerRef = activeLayer;
+      state._lastPinnedOutlineFid = (state.pinnedSelection && state.pinnedSelection.feature)
+        ? featureId(state.pinnedSelection.mode || renderMode, state.pinnedSelection.feature)
+        : '';
 
       if (renderMode === 'geo') {
         state._hitIndex = null;
@@ -5288,10 +5423,12 @@
 
   function normalizeCrossLevelIndicatorKey(rawName) {
     let s = cleanStr(rawName || '')
+      .replace(/[–—−]/g, '-')
       .replace(/\s+\((total|urban|rural)\)\s*$/i, '')
       .replace(/^(total|urban|rural)\s+/i, '');
     // Strip NFHS footnote numbers attached before (%) or at end (e.g. "height-for-age12 (%)" -> "height-for-age (%)")
     s = s.replace(/([A-Za-z\)])\s*\d{1,2}\s*(\(%\))/g, '$1 $2');
+    s = s.replace(/\byears?\b/gi, ' ');
     s = s.replace(/\(%\)/g, ' ');
     return normText(s);
   }
@@ -5496,6 +5633,68 @@
     }
   }
 
+  function pointInRingWithBBox(lng, lat, ring) {
+    if (!ring || !ring.length) return false;
+    if (ring.length <= 128) {
+      let b = ring._bbox;
+      if (!b) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i < ring.length; i++) {
+          const x = ring[i][0], y = ring[i][1];
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+        b = [minX, minY, maxX, maxY];
+        ring._bbox = b;
+      }
+      if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return false;
+      return pointInRing(lng, lat, ring);
+    }
+    let idx = ring._yb;
+    if (!idx) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const x = ring[i][0], y = ring[i][1];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      const B = 32;
+      const stepY = (maxY - minY) / B || 1e-9;
+      const buckets = Array.from({ length: B }, () => []);
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const yi = ring[i][1], yj = ring[j][1];
+        if (yi === yj) continue;
+        const y0 = yi < yj ? yi : yj;
+        const y1 = yi < yj ? yj : yi;
+        let b0 = Math.floor((y0 - minY) / stepY);
+        let b1 = Math.floor((y1 - minY) / stepY);
+        if (b0 < 0) b0 = 0;
+        if (b1 >= B) b1 = B - 1;
+        for (let b = b0; b <= b1; b++) buckets[b].push(i, j);
+      }
+      idx = ring._yb = { minX, minY, maxX, maxY, B, stepY, buckets };
+    }
+    if (lng < idx.minX || lng > idx.maxX || lat < idx.minY || lat > idx.maxY) return false;
+    let bi = Math.floor((lat - idx.minY) / idx.stepY);
+    if (bi < 0) bi = 0;
+    if (bi >= idx.B) bi = idx.B - 1;
+    const segs = idx.buckets[bi];
+    let inside = false;
+    for (let k = 0; k < segs.length; k += 2) {
+      const i = segs[k], j = segs[k + 1];
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      if (((yi > lat) !== (yj > lat)) && (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
   function pointInFeature(latlng, feature) {
     if (!feature || !feature.geometry || !latlng) return false;
     const lng = Array.isArray(latlng) ? latlng[1] : latlng.lng;
@@ -5506,10 +5705,10 @@
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
     for (const poly of polys) {
       if (!poly || !poly[0] || !poly[0].length) continue;
-      if (pointInRing(lng, lat, poly[0])) {
+      if (pointInRingWithBBox(lng, lat, poly[0])) {
         let inHole = false;
         for (let h = 1; h < poly.length; h++) {
-          if (pointInRing(lng, lat, poly[h])) {
+          if (pointInRingWithBBox(lng, lat, poly[h])) {
             inHole = true;
             break;
           }
@@ -5695,7 +5894,7 @@
   }
 
   function updatePhysicalLabels(placed) {
-    if (!state.showNames) return;
+    if (!getMapAppearance('geo').showNames) return;
     const zoom = map.getZoom();
     const isRegional = zoom >= 4.85;
     const isLocal = zoom >= 5.85;
@@ -5910,18 +6109,19 @@
       });
     }
 
+    const appCfg = getMapAppearance(mode);
     if (mode === 'geo') {
       const anyPhys = Object.values(state.physicalLayers).some(Boolean);
       if (anyPhys) {
         updatePhysicalLabels(placed);
         return;
       }
-      if (!state.showNames) return;
+      if (!appCfg.showNames) return;
     }
 
-    const showNames = state.showNames;
-    const showCodes = (mode === 'states' || mode === 'geo') && state.showCodes;
-    const showNumbers = Boolean(activeDs) && state.showNumbers && mode !== 'geo';
+    const showNames = appCfg.showNames;
+    const showCodes = (mode === 'states' || mode === 'geo') && appCfg.showCodes;
+    const showNumbers = Boolean(activeDs) && appCfg.showNumbers && mode !== 'geo';
 
     if (!showNames && !showCodes && !showNumbers) return;
 
@@ -6439,9 +6639,9 @@
       }
     }
 
-    // Explore entry button (immediately before Poster button, India Map All India or drilled state)
+    // Explore entry button (States, Districts, Constituencies, Assembly — immediately before Poster button)
     const exploreBtn = $('explore-view-btn');
-    const isExploreEligible = (state.view === 'map') && (mode === 'states' || Boolean(state.drilledState)) && Boolean(activeDs && viewCtx);
+    const isExploreEligible = (state.view !== 'database' && mode !== 'geo') && Boolean(activeDs && viewCtx);
     if (exploreBtn) {
       exploreBtn.classList.toggle('hidden', !isExploreEligible);
       exploreBtn.classList.toggle('active', Boolean(state.exploreOpen && isExploreEligible));
@@ -6479,18 +6679,19 @@
       }
     });
 
-    // Settings checkboxes & scale mode sync
-    if ($('toggle-names')) $('toggle-names').checked = state.showNames;
-    if ($('toggle-codes')) $('toggle-codes').checked = state.showCodes;
-    if ($('toggle-numbers')) $('toggle-numbers').checked = state.showNumbers;
-    if ($('toggle-grid')) $('toggle-grid').checked = state.showGrid;
-    if ($('grid-overlay')) $('grid-overlay').classList.toggle('hidden', !state.showGrid);
-    if ($('grid-coord-pill')) $('grid-coord-pill').classList.toggle('hidden', !state.showGrid);
-    if (state.showGrid) renderGridOverlay();
+    // Settings checkboxes & scale mode sync (scoped per map mode)
+    const appCfg = getMapAppearance(mode);
+    if ($('toggle-names')) $('toggle-names').checked = appCfg.showNames;
+    if ($('toggle-codes')) $('toggle-codes').checked = appCfg.showCodes;
+    if ($('toggle-numbers')) $('toggle-numbers').checked = appCfg.showNumbers;
+    if ($('toggle-grid')) $('toggle-grid').checked = appCfg.showGrid;
+    if ($('grid-overlay')) $('grid-overlay').classList.toggle('hidden', !appCfg.showGrid);
+    if ($('grid-coord-pill')) $('grid-coord-pill').classList.toggle('hidden', !appCfg.showGrid);
+    if (appCfg.showGrid) renderGridOverlay();
     else clearGridOverlay();
 
     document.querySelectorAll('#scale-mode-group .seg-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.scale === state.scaleMode);
+      btn.classList.toggle('active', btn.dataset.scale === appCfg.scaleMode);
     });
     if (codesWrap) codesWrap.classList.toggle('hidden', mode !== 'states');
     if (numbersWrap) numbersWrap.classList.toggle('hidden', !activeDs || isGeoView);
@@ -6678,6 +6879,8 @@
       }
       if (statusTag) statusTag.classList.add('hidden');
       if ($('legend-customize-btn')) $('legend-customize-btn').classList.add('hidden');
+      if ($('legend-info-btn')) $('legend-info-btn').classList.add('hidden');
+      if ($('legend-def-box')) $('legend-def-box').classList.add('hidden');
       const isLight = document.documentElement.getAttribute('data-theme') === 'light';
       const rows = [];
       if (state.physicalLayers.mountains) {
@@ -6721,9 +6924,40 @@
     if ($('legend-customize-btn')) $('legend-customize-btn').classList.remove('hidden');
     if (!activeDs || !viewCtx) {
       box.classList.add('hidden');
+      if ($('legend-info-btn')) $('legend-info-btn').classList.add('hidden');
+      if ($('legend-def-box')) $('legend-def-box').classList.add('hidden');
       return;
     }
     box.classList.remove('hidden');
+
+    const legendInfoBtn = $('legend-info-btn');
+    const legendDefBox = $('legend-def-box');
+    const showLegendInfo = Boolean(
+      state.indiaDetailsV2 &&
+      state.view === 'map' &&
+      !state.drilledState &&
+      currentGeoMode() === 'states' &&
+      window.IndiaDetailsV2 &&
+      window.IndiaDetailsV2.hasDefinition &&
+      window.IndiaDetailsV2.hasDefinition(activeDs)
+    );
+    if (state._legendInfoIndId !== activeDs.id) {
+      state._legendInfoIndId = activeDs.id;
+      state.legendInfoOpen = false;
+    }
+    if (legendInfoBtn && legendDefBox) {
+      legendInfoBtn.classList.toggle('hidden', !showLegendInfo);
+      if (showLegendInfo) {
+        const isOpen = Boolean(state.legendInfoOpen);
+        legendInfoBtn.classList.toggle('active', isOpen);
+        legendInfoBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        legendDefBox.innerHTML = isOpen ? window.IndiaDetailsV2.buildDefinitionInnerHtml(activeDs) : '';
+        legendDefBox.classList.toggle('hidden', !isOpen);
+      } else {
+        legendDefBox.classList.add('hidden');
+        legendDefBox.innerHTML = '';
+      }
+    }
 
     const v = viewCtx.view;
     const cleanName = indDisplayName(activeDs);
@@ -8498,6 +8732,136 @@
     };
   }
 
+  const _pendingStateMetricLoads = new Set();
+
+  function normalizePeriodDashKey(lbl) {
+    return String(lbl || '').trim().replace(/[–—−]/g, '-').toLowerCase();
+  }
+
+  function findMatchedStateMetricForDistrictOverview(activeDs, stateName, viewCtx) {
+    if (!activeDs || !stateName) return null;
+    if (state.indicatorsByMode.states === null) {
+      if (!_pendingStateMetricLoads.has('__list__')) {
+        _pendingStateMetricLoads.add('__list__');
+        ensureModeIndicatorsLoaded('states').then(() => {
+          _pendingStateMetricLoads.delete('__list__');
+          if (state.detailsOpen) renderDetailsDropdown();
+        });
+      }
+      return null;
+    }
+
+    const stList = datasetsForMode('states');
+    if (!stList.length) return null;
+    const matchedStateDs = findMatchingIndicatorAcrossLevels(activeDs, stList);
+    if (!matchedStateDs) return null;
+
+    if (!matchedStateDs.series) {
+      const fetchKey = `ds:${matchedStateDs.numericId}`;
+      if (!_pendingStateMetricLoads.has(fetchKey)) {
+        _pendingStateMetricLoads.add(fetchKey);
+        ensureSeriesLoaded(matchedStateDs).then(() => {
+          _pendingStateMetricLoads.delete(fetchKey);
+          if (state.detailsOpen) renderDetailsDropdown();
+        });
+      }
+      return { loading: true, stateName, matchedStateDs };
+    }
+
+    const stFeat = (allData.states && Array.isArray(allData.states.features))
+      ? allData.states.features.find((f) => canonicalStateKey(featureName('states', f)) === canonicalStateKey(stateName))
+      : null;
+    if (!stFeat) return null;
+    const stFid = featureId('states', stFeat);
+    const periodsDesc = getStateIndicatorPeriodsDesc(matchedStateDs);
+    if (!periodsDesc.length) return null;
+
+    const targetPeriod = activeDs.year || '';
+    const targetNorm = normalizePeriodDashKey(targetPeriod);
+    const findPeriodObj = (pLabel) => {
+      const pNorm = normalizePeriodDashKey(pLabel);
+      const hit = periodsDesc.find((p) => p.label === pLabel || normalizePeriodDashKey(p.label) === pNorm);
+      return hit ? (matchedStateDs.series.periodMap && matchedStateDs.series.periodMap[hit.label]) : null;
+    };
+
+    let periodObj = (targetPeriod && targetPeriod !== 'Static' && targetPeriod !== 'Latest')
+      ? findPeriodObj(targetPeriod)
+      : null;
+    let periodDiffers = false;
+    if (!periodObj) {
+      const fallbackLbl = periodsDesc[0].label;
+      periodObj = matchedStateDs.series.periodMap && matchedStateDs.series.periodMap[fallbackLbl];
+      if (targetPeriod && targetPeriod !== 'Static' && normalizePeriodDashKey(fallbackLbl) !== targetNorm) {
+        periodDiffers = true;
+      }
+    }
+    if (!periodObj || !periodObj.values) return null;
+
+    const rawVal = periodObj.values[stFid];
+    if (rawVal == null || rawVal === '') return null;
+
+    const usedPeriod = periodObj.label || periodsDesc[0].label;
+    const isCat = matchedStateDs.valueType === 'categorical';
+    let displayVal = isCat ? String(rawVal) : formatDatasetValue(rawVal, matchedStateDs, true, 'value');
+    let deltaBadge = null;
+    let rank = null;
+    let rankTotal = 0;
+
+    const v = viewCtx ? viewCtx.view : 'value';
+    if (!isCat && (v === 'abs_change' || v === 'pct_change') && viewCtx && viewCtx.compare) {
+      const fromObj = findPeriodObj(viewCtx.compare.from);
+      const toObj = findPeriodObj(viewCtx.compare.to);
+      const vFrom = fromObj && fromObj.values ? Number(fromObj.values[stFid]) : NaN;
+      const vTo = toObj && toObj.values ? Number(toObj.values[stFid]) : NaN;
+      if (Number.isFinite(vFrom) && Number.isFinite(vTo)) {
+        const diff = vTo - vFrom;
+        if (v === 'pct_change' && vFrom > 0) {
+          displayVal = formatDatasetValue((diff / vFrom) * 100, matchedStateDs, true, 'pct_change');
+        } else {
+          displayVal = formatDatasetValue(diff, matchedStateDs, true, 'abs_change');
+        }
+        periodDiffers = false;
+      }
+    }
+
+    if (!isCat) {
+      const lowerBetter = matchedStateDs.rankingPref === 'lower_better';
+      const items = Object.entries(periodObj.values)
+        .filter(([, x]) => x != null && x !== '' && Number.isFinite(Number(x)))
+        .map(([fid, x]) => ({ fid, val: Number(x) }))
+        .sort((a, b) => (lowerBetter ? a.val - b.val : b.val - a.val));
+      rankTotal = items.length;
+      const idx = items.findIndex((it) => it.fid === stFid);
+      if (idx >= 0) {
+        let curRank = 1;
+        for (let i = 0; i <= idx; i++) {
+          if (i > 0 && items[i].val !== items[i - 1].val) curRank = i + 1;
+        }
+        rank = curRank;
+      }
+      const prevComp = getPreviousPeriodComparison(matchedStateDs, stFid, usedPeriod);
+      if (prevComp) deltaBadge = formatDeltaBadge(prevComp, matchedStateDs);
+    }
+
+    const natVal = (periodObj.national_value != null && Number.isFinite(Number(periodObj.national_value)))
+      ? Number(periodObj.national_value)
+      : null;
+
+    return {
+      loading: false,
+      stateName: featureName('states', stFeat) || stateName,
+      matchedStateDs,
+      usedPeriod,
+      periodDiffers,
+      rawVal,
+      displayVal,
+      rank,
+      rankTotal,
+      deltaBadge,
+      natVal
+    };
+  }
+
   function renderDistrictsOverviewHtml(ctx, activeDs, viewCtx) {
     const modeDatasets = datasetsForMode('districts');
     if (!modeDatasets.length || !activeDs || !viewCtx) {
@@ -8518,13 +8882,40 @@
     const headerTitle = periodTag ? `${activeDs.name} — ${periodTag}` : activeDs.name;
     const pMeta = activeDs.activePeriodMeta;
     const sourceText = (pMeta && pMeta.source) || activeDs.defaultSource || '';
-    const isScoped = Boolean(state.stateFilter || state.drilledState);
+    const selectedStateName = state.view === 'districts' ? state.stateFilter : state.drilledState;
+    const isScoped = Boolean(selectedStateName);
 
     let html = `
       <div class="dt-ov-head">
         <div class="dt-ov-title">${escapeHtml(headerTitle)}</div>
         <div class="dt-ov-cov">${viewCtx.matched} out of ${viewCtx.total} reporting</div>
       </div>`;
+
+    if (selectedStateName) {
+      const stMetric = findMatchedStateMetricForDistrictOverview(activeDs, selectedStateName, viewCtx);
+      if (stMetric && !stMetric.loading) {
+        const cmpSuffix = (v === 'abs_change' || v === 'pct_change') && viewCtx.compare
+          ? `${viewCtx.compare.from} → ${viewCtx.compare.to}`
+          : (stMetric.usedPeriod || 'Static');
+        html += `
+          <div class="dt-state-metric-card">
+            <div class="dt-sm-top">
+              <span class="dt-sm-eyebrow">${escapeHtml(stMetric.stateName)} · State Map Metric</span>
+              <span class="dt-sm-period ${stMetric.periodDiffers ? 'is-alt' : ''}">${escapeHtml(cmpSuffix)}</span>
+            </div>
+            <div class="dt-sm-main">
+              <strong class="dt-sm-val">${escapeHtml(stMetric.displayVal)}</strong>
+              ${stMetric.deltaBadge ? `<span class="hc-delta ${escapeHtml(stMetric.deltaBadge.cls)}">${escapeHtml(stMetric.deltaBadge.text)}</span>` : ''}
+            </div>
+            ${(stMetric.rank || stMetric.natVal != null) ? `
+              <div class="dt-sm-meta">
+                ${stMetric.rank ? `<span>India Rank: <strong>#${stMetric.rank}</strong> / ${stMetric.rankTotal} States</span>` : ''}
+                ${stMetric.natVal != null ? `<span>India: <strong>${escapeHtml(formatDatasetValue(stMetric.natVal, stMetric.matchedStateDs, true, 'value'))}</strong></span>` : ''}
+              </div>` : ''}
+            ${stMetric.periodDiffers ? `<div class="dt-sm-note">Latest period in State Map (${escapeHtml(indDisplayName(stMetric.matchedStateDs))})</div>` : ''}
+          </div>`;
+      }
+    }
 
     if (isNfhsDistrictContext(activeDs)) {
       html += `
@@ -9504,9 +9895,11 @@
     if (histBtn) histBtn.classList.toggle('hidden', !isNationalConst);
 
     const dropdownEl = $('details-dropdown');
+    const isIndiaV2 = Boolean(state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && currentGeoMode() === 'states');
     if (dropdownEl) {
       dropdownEl.classList.toggle('is-national-const', isNationalConst);
-      dropdownEl.classList.toggle('is-hide-eyebrow', isNationalConst);
+      dropdownEl.classList.toggle('is-hide-eyebrow', isNationalConst || isIndiaV2);
+      dropdownEl.classList.toggle('is-india-v2', isIndiaV2);
     }
 
     document.querySelectorAll('.details-tab').forEach((btn) => {
@@ -9556,6 +9949,138 @@
     const drillBtn = $('details-drill-state-btn');
     const backBtn = $('details-back-india-btn');
     const recordsList = $('details-records-list');
+
+    if (state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && ctx.mode === 'states' && window.IndiaDetailsV2) {
+      if (target) {
+        const isPinned = Boolean(
+          state.pinnedSelection &&
+          featureId('states', target.feature) === featureId(state.pinnedSelection.mode, state.pinnedSelection.feature)
+        );
+        if (pinBadgeEl) pinBadgeEl.classList.toggle('hidden', !isPinned);
+        if (backBtn) {
+          backBtn.classList.remove('hidden');
+          backBtn.textContent = '← India';
+        }
+        if (eyebrowEl) eyebrowEl.textContent = '';
+        if (titleEl) titleEl.textContent = target.label;
+        if (codeBadgeEl) {
+          const stCode = featureStateCode(target.feature);
+          codeBadgeEl.textContent = stCode;
+          codeBadgeEl.classList.toggle('hidden', !stCode);
+        }
+        if (subEl) {
+          subEl.textContent = '';
+          subEl.classList.add('hidden');
+        }
+      } else {
+        if (pinBadgeEl) pinBadgeEl.classList.add('hidden');
+        if (codeBadgeEl) codeBadgeEl.classList.add('hidden');
+        if (backBtn) backBtn.classList.add('hidden');
+        if (eyebrowEl) eyebrowEl.textContent = '';
+        if (titleEl) titleEl.textContent = 'India';
+        if (subEl) {
+          subEl.textContent = '';
+          subEl.classList.add('hidden');
+        }
+      }
+      if (exploreFooter) exploreFooter.classList.add('hidden');
+
+      const selectStateByFid = (fid) => {
+        const feats = (allData.states && allData.states.features) || ctx.features || [];
+        const feat = feats.find((f) => featureId('states', f) === fid);
+        if (!feat) return;
+        state.hoverPreview = null;
+        const curFid = state.pinnedSelection ? featureId('states', state.pinnedSelection.feature) : '';
+        if (curFid !== fid) {
+          handleFeatureClick('states', feat);
+        } else {
+          renderDetailsDropdown();
+        }
+        if (bodyEl) bodyEl.scrollTop = 0;
+      };
+      const v2Helpers = {
+        fidFn: featureId,
+        featName: featureName,
+        parentStateFn: featureParentState,
+        canonStateFn: canonicalStateKey,
+        indName: (ds) => {
+          const info = parseIndicatorVariant(ds);
+          return (info && info.groupName) || (ds && ds.name) || '';
+        },
+        getSiblings: getStateVariantSiblings,
+        matchDistrictDs: findMatchingIndicatorAcrossLevels,
+        ensureDistrictsReady: async () => {
+          await Promise.all([
+            ensureScriptData('districts'),
+            ensureModeIndicatorsLoaded('districts')
+          ]);
+        },
+        ensureSeriesLoaded,
+        formatValue: (num, ds) => formatDatasetValue(num, ds || { valueType: 'numeric', unit: '' }, true, 'value')
+      };
+      const onNeedV2Reload = () => {
+        if (state.detailsOpen) renderDetailsDropdown();
+      };
+
+      if (state.detailsTab === 'records') {
+        const viewCtx = curActiveDs ? (state.activeViewResult || computeViewData(curActiveDs, ctx.features, 'states')) : null;
+        if (curActiveDs && !curActiveDs.series) {
+          ensureSeriesLoaded(curActiveDs).then(() => {
+            if (state.detailsOpen) renderDetailsDropdown();
+          });
+        }
+        window.IndiaDetailsV2.render({
+          container: recordsList,
+          activeDs: curActiveDs,
+          target,
+          stateFeatures: (allData.states && allData.states.features) || ctx.features || [],
+          stateDatasets: datasetsForMode('states'),
+          districtDatasets: datasetsForMode('districts'),
+          districtFeatures: (allData.districts && allData.districts.features) || [],
+          viewCtx,
+          helpers: v2Helpers,
+          onSelectStateFid: selectStateByFid,
+          onSelectIndicatorId: async (indId) => {
+            const ds = datasetsForMode('states').find((d) => d.id === indId);
+            if (!ds) return;
+            const seq = ++state.seriesLoadSeq;
+            state.activeMetricByMode.states = ds.id;
+            await ensureSeriesLoaded(ds);
+            if (seq !== state.seriesLoadSeq) return;
+            await ensureActiveValuesLoaded(ds, '');
+            if (seq !== state.seriesLoadSeq) return;
+            persistActiveMetrics();
+            renderActiveMapLayer(false);
+          },
+          onNeedReload: onNeedV2Reload
+        });
+      } else if (state.detailsTab === 'analysis') {
+        if (window.IndiaAnalysisV2) {
+          if (curActiveDs && !curActiveDs.series) {
+            ensureSeriesLoaded(curActiveDs).then(() => {
+              if (state.detailsOpen) renderDetailsDropdown();
+            });
+          }
+          window.IndiaAnalysisV2.render({
+            container: $('analysis-content'),
+            activeDs: curActiveDs,
+            target,
+            stateFeatures: (allData.states && allData.states.features) || ctx.features || [],
+            stateDatasets: datasetsForMode('states'),
+            helpers: v2Helpers,
+            onSelectStateFid: selectStateByFid,
+            onNeedReload: onNeedV2Reload
+          });
+        } else {
+          renderAnalysisTab(ctx, target);
+        }
+      }
+
+      if (bodyEl && prevScroll > 0) {
+        bodyEl.scrollTop = prevScroll;
+      }
+      return;
+    }
 
     if (target) {
       const mode = target.mode;
@@ -11769,6 +12294,7 @@
     if (isDb) {
       state._hitIndex = null;
       clearHoverHighlight();
+      clearSelectedOutline();
       clearPhysicalLayerArtifacts();
       hideHoverCard(true);
       syncDetailsButtonState();
@@ -11831,7 +12357,7 @@
   function updateGridCursorReadout(latlng) {
     const pill = $('grid-coord-pill');
     if (!pill) return;
-    if (!state.showGrid || state.view === 'database') {
+    if (!getMapAppearance().showGrid || state.view === 'database') {
       pill.classList.add('hidden');
       return;
     }
@@ -11900,7 +12426,7 @@
     },
 
     _reset() {
-      if (!this._map || !this._svg || !state.showGrid) return;
+      if (!this._map || !this._svg || !getMapAppearance().showGrid) return;
       const rawBounds = this._map.getBounds();
       if (!rawBounds || !rawBounds.isValid()) return;
       const padded = rawBounds.pad(0.65);
@@ -12004,7 +12530,7 @@
 
   function renderGridAxisOverlay() {
     const overlay = $('grid-overlay');
-    if (!overlay || !state.showGrid || !map) return;
+    if (!overlay || !getMapAppearance().showGrid || !map) return;
     const rect = overlay.getBoundingClientRect();
     const w = rect.width;
     const h = rect.height;
@@ -12077,7 +12603,7 @@
   }
 
   function renderGridOverlay() {
-    if (!state.showGrid || !map) {
+    if (!getMapAppearance().showGrid || !map) {
       clearGridOverlay();
       return;
     }
@@ -12210,14 +12736,23 @@
       ? Number(pMeta.national_value)
       : null;
 
-    const scopeLabel = (mode === 'districts' && (state.drilledState || state.stateFilter))
-      ? (state.drilledState || state.stateFilter)
+    const scopeStateName = (mode === 'districts' || mode === 'states') ? (state.drilledState || state.stateFilter || '') : '';
+    const stMetric = (mode === 'districts' && scopeStateName)
+      ? findMatchedStateMetricForDistrictOverview(activeDs, scopeStateName, viewCtx)
+      : null;
+    const stateFigVal = (v === 'value' && stMetric && !stMetric.loading && stMetric.rawVal != null && Number.isFinite(Number(stMetric.rawVal)))
+      ? Number(stMetric.rawVal)
+      : null;
+    const hasRefFig = natVal != null || stateFigVal != null;
+
+    const scopeLabel = (mode === 'districts' && scopeStateName)
+      ? scopeStateName
       : 'India';
     const regionWord = mode === 'states' ? 'states/UTs' : 'districts';
     const covSub = `${viewCtx.matched}/${viewCtx.total} ${regionWord}`;
 
     let reqMode = state.posterHeroMetric || 'auto';
-    if (reqMode === 'national' && natVal == null) reqMode = 'auto';
+    if (reqMode === 'national' && !hasRefFig) reqMode = 'auto';
     if (reqMode === 'auto') {
       if (natVal != null) reqMode = 'national';
       else if (v === 'value' && isSummableIndicator(activeDs)) reqMode = 'total';
@@ -12228,10 +12763,16 @@
     let autoValue = '—';
     let autoSub = covSub;
 
-    if (reqMode === 'national' && natVal != null) {
-      autoLabel = 'National Figure';
-      autoValue = formatDatasetValue(natVal, activeDs, true, 'value');
-      autoSub = covSub;
+    if (reqMode === 'national' && hasRefFig) {
+      if (natVal != null) {
+        autoLabel = 'National Figure';
+        autoValue = formatDatasetValue(natVal, activeDs, true, 'value');
+        autoSub = covSub;
+      } else {
+        autoLabel = `${stMetric.stateName} (State)`;
+        autoValue = stMetric.displayVal;
+        autoSub = `${stMetric.usedPeriod || 'Latest'} · ${covSub}`;
+      }
     } else if (reqMode === 'total') {
       autoLabel = scopeLabel === 'India' ? 'India Total' : `${scopeLabel} Total`;
       autoValue = sumVal != null ? formatDatasetValue(sumVal, activeDs, true, dispView) : '—';
@@ -12263,7 +12804,8 @@
     const customSub = cleanStr(state.posterCustomSubtitle);
     return {
       resolvedMode: reqMode,
-      hasNational: natVal != null,
+      hasNational: hasRefFig,
+      hasStateRef: stateFigVal != null,
       autoValue,
       label: customLbl || autoLabel,
       value: customVal || autoValue,
@@ -12281,12 +12823,162 @@
     return /^source\s*:/i.test(rawSrc) ? rawSrc : `Source: ${rawSrc}`;
   }
 
-  function resetPosterBounds() {
-    state.posterBounds = {
-      indicator: { west: 82, east: 94, north: 34, south: 30 },
-      hero: { west: 84, east: 90, north: 16, south: 10 },
-      source: { west: 66, east: 76, north: 10, south: 8 }
+  function getPosterScopeKey(modeArg = currentGeoMode()) {
+    if (modeArg === 'districts' && (state.drilledState || state.stateFilter)) {
+      return `dist::${canonicalStateKey(state.drilledState || state.stateFilter)}`;
+    }
+    if (modeArg === 'states' && state.stateFilter) {
+      return `state::${canonicalStateKey(state.stateFilter)}`;
+    }
+    return '__india__';
+  }
+
+  function computePosterGeoFrame(modeArg, featuresArg) {
+    const scopeKey = getPosterScopeKey(modeArg);
+    if (scopeKey === '__india__' || !Array.isArray(featuresArg) || !featuresArg.length) {
+      return { west: 66, east: 98, north: 38, south: 8, isIndia: true };
+    }
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    featuresArg.forEach((f) => {
+      const geom = f && f.geometry;
+      if (!geom || !geom.coordinates) return;
+      const polys = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+      for (let p = 0; p < polys.length; p++) {
+        const rings = polys[p];
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
+          for (let i = 0; i < ring.length; i++) {
+            const lng = ring[i][0];
+            const lat = ring[i][1];
+            if (lng < minLng) minLng = lng;
+            if (lng > maxLng) maxLng = lng;
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+          }
+        }
+      }
+    });
+    if (!Number.isFinite(minLng)) {
+      return { west: 66, east: 98, north: 38, south: 8, isIndia: true };
+    }
+    const rawSpanW = Math.max(0.4, maxLng - minLng);
+    const rawSpanH = Math.max(0.4, maxLat - minLat);
+    let west = minLng - rawSpanW * 0.16;
+    let east = maxLng + rawSpanW * 0.34;
+    let south = minLat - rawSpanH * 0.18;
+    let north = maxLat + rawSpanH * 0.20;
+
+    const mercY = (lat) => {
+      const c = Math.max(-85, Math.min(85, lat));
+      return Math.log(Math.tan(Math.PI / 4 + (c * Math.PI) / 360));
     };
+    const lonRad = ((east - west) * Math.PI) / 180;
+    const mNorth = mercY(north);
+    const mSouth = mercY(south);
+    const mSpanY = mNorth - mSouth;
+    const aspect = mSpanY / Math.max(1e-6, lonRad);
+    if (aspect > 1.18) {
+      const targetLonDeg = ((mSpanY / 1.15) * 180) / Math.PI;
+      const extra = targetLonDeg - (east - west);
+      west -= extra * 0.35;
+      east += extra * 0.65;
+    } else if (aspect < 0.82) {
+      const targetMY = lonRad * 0.85;
+      const extraM = targetMY - mSpanY;
+      const newMN = mNorth + extraM * 0.5;
+      const newMS = mSouth - extraM * 0.5;
+      north = (2 * Math.atan(Math.exp(newMN)) - Math.PI / 2) * (180 / Math.PI);
+      south = (2 * Math.atan(Math.exp(newMS)) - Math.PI / 2) * (180 / Math.PI);
+    }
+    return { west, east, north, south, isIndia: false };
+  }
+
+  function getDefaultPosterBoundsForFrame(frame) {
+    if (!frame || frame.isIndia) {
+      return {
+        indicator: { west: 82, east: 94, north: 34, south: 30 },
+        hero: { west: 84, east: 90, north: 16, south: 10 },
+        source: { west: 66, east: 76, north: 10, south: 8 }
+      };
+    }
+    const stageEl = $('map-stage');
+    if (map && stageEl) {
+      const sr = stageEl.getBoundingClientRect();
+      if (sr.width > 360 && sr.height > 260) {
+        const pxBox = (x1, y1, x2, y2) => {
+          const nw = map.containerPointToLatLng([x1, y1]);
+          const se = map.containerPointToLatLng([x2, y2]);
+          return { west: nw.lng, east: se.lng, north: nw.lat, south: se.lat };
+        };
+        const legEl = $('map-legend');
+        const legR = (legEl && !legEl.classList.contains('hidden')) ? legEl.getBoundingClientRect() : null;
+        const srcBottomY = (legR && legR.height > 0)
+          ? Math.max(150, (legR.top - sr.top) - 12)
+          : Math.max(150, sr.height - 102);
+        return {
+          indicator: pxBox(sr.width - 356, 18, sr.width - 24, 112),
+          hero: pxBox(sr.width - 266, Math.max(150, sr.height - 222), sr.width - 24, Math.max(240, sr.height - 96)),
+          source: pxBox(24, Math.max(115, srcBottomY - 34), 336, srcBottomY)
+        };
+      }
+    }
+    const w = frame.east - frame.west;
+    const h = frame.north - frame.south;
+    return {
+      indicator: {
+        west: frame.west + w * 0.55,
+        east: frame.west + w * 0.96,
+        north: frame.north - h * 0.10,
+        south: frame.north - h * 0.25
+      },
+      hero: {
+        west: frame.west + w * 0.62,
+        east: frame.west + w * 0.96,
+        north: frame.south + h * 0.25,
+        south: frame.south + h * 0.08
+      },
+      source: {
+        west: frame.west + w * 0.04,
+        east: frame.west + w * 0.44,
+        north: frame.south + h * 0.14,
+        south: frame.south + h * 0.08
+      }
+    };
+  }
+
+  function getActivePosterBounds(modeArg, featuresArg) {
+    const scopeKey = getPosterScopeKey(modeArg);
+    if (scopeKey === '__india__') {
+      if (!state.posterBounds) resetPosterBounds();
+      return state.posterBounds;
+    }
+    if (!state.posterBoundsByScope) state.posterBoundsByScope = {};
+    if (!state.posterBoundsByScope[scopeKey]) {
+      const ctx = getVisibleMapContext();
+      const feats = featuresArg || ctx.features;
+      const frame = computePosterGeoFrame(modeArg || ctx.mode, feats);
+      state.posterBoundsByScope[scopeKey] = getDefaultPosterBoundsForFrame(frame);
+    }
+    return state.posterBoundsByScope[scopeKey];
+  }
+
+  function resetPosterBounds() {
+    const ctx = getVisibleMapContext();
+    const scopeKey = getPosterScopeKey(ctx.mode);
+    if (scopeKey === '__india__') {
+      state.posterBounds = {
+        indicator: { west: 82, east: 94, north: 34, south: 30 },
+        hero: { west: 84, east: 90, north: 16, south: 10 },
+        source: { west: 66, east: 76, north: 10, south: 8 }
+      };
+      return;
+    }
+    if (!state.posterBoundsByScope) state.posterBoundsByScope = {};
+    const frame = computePosterGeoFrame(ctx.mode, ctx.features);
+    state.posterBoundsByScope[scopeKey] = getDefaultPosterBoundsForFrame(frame);
   }
 
   function positionPosterCards() {
@@ -12303,8 +12995,10 @@
     const vis = state.posterVisible || { indicator: true, hero: true, source: true };
     const fScale = state.posterFontScale || { indicator: 1, hero: 1, source: 1 };
     const alignMap = state.posterAlign || { indicator: 'left', hero: 'left', source: 'left' };
+    const ctx = getVisibleMapContext();
+    const boundsObj = getActivePosterBounds(ctx.mode, ctx.features);
 
-    const bInd = (state.posterBounds && state.posterBounds.indicator) || { west: 82, east: 94, north: 34, south: 30 };
+    const bInd = boundsObj.indicator || { west: 82, east: 94, north: 34, south: 30 };
     const indTL = map.latLngToContainerPoint([bInd.north, bInd.west]);
     const indBR = map.latLngToContainerPoint([bInd.south, bInd.east]);
     const indW = Math.max(96, indBR.x - indTL.x);
@@ -12318,7 +13012,7 @@
     indCard.style.height = `${indH.toFixed(1)}px`;
     indCard.style.setProperty('--ind-scale', indScale.toFixed(3));
 
-    const bHero = (state.posterBounds && state.posterBounds.hero) || { west: 84, east: 90, north: 16, south: 10 };
+    const bHero = boundsObj.hero || { west: 84, east: 90, north: 16, south: 10 };
     const heroTL = map.latLngToContainerPoint([bHero.north, bHero.west]);
     const heroBR = map.latLngToContainerPoint([bHero.south, bHero.east]);
     const heroW = Math.max(88, heroBR.x - heroTL.x);
@@ -12333,7 +13027,7 @@
     heroCard.style.setProperty('--hero-scale', heroScale.toFixed(3));
 
     if (srcCard) {
-      const bSrc = (state.posterBounds && state.posterBounds.source) || { west: 66, east: 76, north: 10, south: 8 };
+      const bSrc = boundsObj.source || { west: 66, east: 76, north: 10, south: 8 };
       const srcTL = map.latLngToContainerPoint([bSrc.north, bSrc.west]);
       const srcBR = map.latLngToContainerPoint([bSrc.south, bSrc.east]);
       const srcW = Math.max(120, srcBR.x - srcTL.x);
@@ -12381,13 +13075,15 @@
       if (e.target && e.target.closest && e.target.closest('.poster-hero-edit-btn')) return;
       e.stopPropagation();
       e.preventDefault();
-      if (!map || !state.posterBounds || !state.posterBounds[key]) return;
+      const ctx = getVisibleMapContext();
+      const boundsObj = getActivePosterBounds(ctx.mode, ctx.features);
+      if (!map || !boundsObj || !boundsObj[key]) return;
 
       const handleEl = e.target && e.target.closest ? e.target.closest('[data-resize-dir]') : null;
       const dir = handleEl ? handleEl.dataset.resizeDir : 'move';
       const startX = e.clientX;
       const startY = e.clientY;
-      const b = state.posterBounds[key];
+      const b = boundsObj[key];
       const origTL = map.latLngToContainerPoint([b.north, b.west]);
       const origBR = map.latLngToContainerPoint([b.south, b.east]);
       const origW = Math.max(88, origBR.x - origTL.x);
@@ -12420,7 +13116,7 @@
 
         const nw = map.containerPointToLatLng([x1, y1]);
         const se = map.containerPointToLatLng([x2, y2]);
-        state.posterBounds[key] = {
+        boundsObj[key] = {
           west: nw.lng,
           east: se.lng,
           north: nw.lat,
@@ -12493,7 +13189,10 @@
       ed.querySelectorAll('[data-hero-mode]').forEach((btn) => {
         const bm = btn.dataset.heroMode;
         btn.classList.toggle('active', bm === curPreset);
-        if (bm === 'national') btn.disabled = !(heroData && heroData.hasNational);
+        if (bm === 'national') {
+          btn.disabled = !(heroData && heroData.hasNational);
+          btn.textContent = (heroData && heroData.hasStateRef) ? 'State Metric' : 'National';
+        }
       });
       if ($('poster-ed-ind-title')) {
         $('poster-ed-ind-title').value = state.posterCustomIndTitle || '';
@@ -12653,10 +13352,24 @@
     const viewCtx = state.activeViewResult;
     if (!activeDs || !viewCtx || !allData.states) return;
 
-    const WEST = 66;
-    const EAST = 98;
-    const NORTH = 38;
-    const SOUTH = 8;
+    const frame = computePosterGeoFrame(mode, ctx.features);
+    const scopeBounds = getActivePosterBounds(mode, ctx.features);
+    if (!frame.isIndia && scopeBounds) {
+      ['indicator', 'hero', 'source'].forEach((k) => {
+        const b = scopeBounds[k];
+        if (!b) return;
+        const padLon = Math.max(0.15, (frame.east - frame.west) * 0.04);
+        const padLat = Math.max(0.15, (frame.north - frame.south) * 0.04);
+        frame.west = Math.min(frame.west, b.west - padLon);
+        frame.east = Math.max(frame.east, b.east + padLon);
+        frame.south = Math.min(frame.south, b.south - padLat);
+        frame.north = Math.max(frame.north, b.north + padLat);
+      });
+    }
+    const WEST = frame.west;
+    const EAST = frame.east;
+    const NORTH = frame.north;
+    const SOUTH = frame.south;
     const mercY = (lat) => {
       const clamped = Math.max(-85, Math.min(85, lat));
       return Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360));
@@ -12743,16 +13456,34 @@
     }
 
     // 2. Active India layer (States or Districts) with exact choropleth colors
+    const appCfg = getMapAppearance(mode);
     const bubblesAllowed = Boolean(activeDs && viewCtx && (viewCtx.type === 'numeric' || viewCtx.type === 'diverging'));
-    const effectiveVizMode = (state.vizMode === 'bubbles' && bubblesAllowed) ? 'bubbles' : 'choropleth';
+    const effectiveVizMode = (appCfg.vizMode === 'bubbles' && bubblesAllowed) ? 'bubbles' : 'choropleth';
     const isNationalDistricts = mode === 'districts' && !state.drilledState && !state.stateFilter;
-    const baseFeatures = (mode === 'districts' && allData.districts && Array.isArray(allData.districts.features))
-      ? allData.districts.features
-      : (allData.states.features || []);
     const activeIds = new Set((ctx.features || []).map((f) => featureId(mode, f)));
+
+    // When scoped to a specific state, draw subtle context states behind its districts
+    if (!frame.isIndia && allData.states && Array.isArray(allData.states.features)) {
+      const scopeStateKey = canonicalStateKey(state.drilledState || state.stateFilter || '');
+      g.fillStyle = '#F8FAFC';
+      g.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+      g.lineWidth = 1.25;
+      for (const sf of allData.states.features) {
+        if (canonicalStateKey(featureName('states', sf)) === scopeStateKey) continue;
+        traceGeoPolygon(sf.geometry);
+        g.fill('evenodd');
+        g.stroke();
+      }
+    }
+
+    const baseFeatures = (!frame.isIndia && mode === 'districts')
+      ? (ctx.features || [])
+      : ((mode === 'districts' && allData.districts && Array.isArray(allData.districts.features))
+          ? allData.districts.features
+          : (allData.states.features || []));
     const ordered = baseFeatures.slice().sort((a, b) => featureGeoArea(b) - featureGeoArea(a));
 
-    const baseBorder = mode === 'states' ? 'rgba(15, 23, 42, 0.42)' : 'rgba(15, 23, 42, 0.24)';
+    const baseBorder = (mode === 'states' || !frame.isIndia) ? 'rgba(15, 23, 42, 0.42)' : 'rgba(15, 23, 42, 0.24)';
     const missingLightFill = '#E2E8F0';
     const mutedPolyFill = '#EEF2F6';
 
@@ -12787,9 +13518,13 @@
     }
 
     if (mode === 'districts' && allData.states && Array.isArray(allData.states.features)) {
-      g.strokeStyle = 'rgba(15, 23, 42, 0.56)';
-      g.lineWidth = 2.0;
-      for (const sf of allData.states.features) {
+      const scopeStateKey = !frame.isIndia ? canonicalStateKey(state.drilledState || state.stateFilter || '') : '';
+      const outlineList = scopeStateKey
+        ? allData.states.features.filter((sf) => canonicalStateKey(featureName('states', sf)) === scopeStateKey)
+        : allData.states.features;
+      g.strokeStyle = !frame.isIndia ? 'rgba(15, 23, 42, 0.68)' : 'rgba(15, 23, 42, 0.56)';
+      g.lineWidth = !frame.isIndia ? 2.8 : 2.0;
+      for (const sf of outlineList) {
         traceGeoPolygon(sf.geometry);
         g.stroke();
       }
@@ -12831,17 +13566,17 @@
     const alignMap = state.posterAlign || { indicator: 'left', hero: 'left', source: 'left' };
 
     // Reserve exact rects of visible indicator, hero & source blocks (respecting custom resize/drag bounds)
-    const bInd = (state.posterBounds && state.posterBounds.indicator) || { west: 82, east: 94, north: 34, south: 30 };
+    const bInd = scopeBounds.indicator || { west: 82, east: 94, north: 34, south: 30 };
     const [indX1, indY1] = toPt(bInd.west, bInd.north);
     const [indX2, indY2] = toPt(bInd.east, bInd.south);
     const indBox = { x: indX1, y: indY1, w: Math.max(240, indX2 - indX1), h: Math.max(120, indY2 - indY1) };
 
-    const bHero = (state.posterBounds && state.posterBounds.hero) || { west: 84, east: 90, north: 16, south: 10 };
+    const bHero = scopeBounds.hero || { west: 84, east: 90, north: 16, south: 10 };
     const [heroX1, heroY1] = toPt(bHero.west, bHero.north);
     const [heroX2, heroY2] = toPt(bHero.east, bHero.south);
     const heroBox = { x: heroX1, y: heroY1, w: Math.max(220, heroX2 - heroX1), h: Math.max(140, heroY2 - heroY1) };
 
-    const bSrc = (state.posterBounds && state.posterBounds.source) || { west: 66, east: 76, north: 10, south: 8 };
+    const bSrc = scopeBounds.source || { west: 66, east: 76, north: 10, south: 8 };
     const [srcX1, srcY1] = toPt(bSrc.west, bSrc.north);
     const [srcX2, srcY2] = toPt(bSrc.east, bSrc.south);
     const srcBox = { x: srcX1, y: srcY1, w: Math.max(240, srcX2 - srcX1), h: Math.max(60, srcY2 - srcY1) };
@@ -12852,16 +13587,16 @@
     if (vis.source !== false) placed.push({ left: srcBox.x - 12, top: srcBox.y - 12, right: srcBox.x + srcBox.w + 12, bottom: srcBox.y + srcBox.h + 12 });
 
     // 3. Draw .label-pill badges matching exact live map fonts & layout
-    const showNames = state.showNames;
-    const showCodes = mode === 'states' && state.showCodes;
-    const showNumbers = state.showNumbers;
+    const showNames = appCfg.showNames;
+    const showCodes = mode === 'states' && appCfg.showCodes;
+    const showNumbers = appCfg.showNumbers;
     if (showNames || showCodes || showNumbers) {
       const labelFeats = (ctx.features || []).map((f) => {
         const c = featureCenter(f);
         return { f, c, area: featureGeoArea(f) };
       }).filter((item) => item.c !== null).sort((a, b) => b.area - a.area);
 
-      const isStateMode = mode === 'states';
+      const isStateMode = mode === 'states' || !frame.isIndia;
       const namePx = isStateMode ? 19 : 15;
       const valPx = isStateMode ? 22 : 18;
       const nameFont = `500 ${namePx}px ${sansFontFamily}`;
@@ -13159,9 +13894,12 @@
       });
     }
 
+    const scopeSlug = !frame.isIndia
+      ? cleanStr(state.drilledState || state.stateFilter || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      : '';
     const slug = cleanStr(indDisplayName(activeDs)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || mode;
     const yrSlug = cleanStr(activeDs.year || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const fileName = ['india-atlas', slug, yrSlug, 'ig'].filter(Boolean).join('-') + '.png';
+    const fileName = ['india-atlas', scopeSlug, slug, yrSlug, 'ig'].filter(Boolean).join('-') + '.png';
 
     if (canvas.toBlob) {
       canvas.toBlob((blob) => {
@@ -13181,8 +13919,24 @@
     }
   }
 
-  // ---------- Explore Multi-Map, State/District, Compare States & Correlation Page ----------
-  function projectExploreFeatures(features, cacheKey, fixedBounds = null, boxW = 400, boxH = 416, padRatio = 0.05) {
+  // ---------- Explore Multi-Map, Multi-Level (States/Districts/Constituencies/Assembly), Compare & Correlation Page ----------
+  const EXPLORE_LEVEL_META = {
+    states: { label: 'States', unitTitle: 'States', unitNoun: 'states', unitSingular: 'State', backLabel: 'India Map' },
+    districts: { label: 'Districts', unitTitle: 'Districts', unitNoun: 'districts', unitSingular: 'District', backLabel: 'Districts' },
+    constituencies: { label: 'Lok Sabha', unitTitle: 'Constituencies', unitNoun: 'constituencies', unitSingular: 'Constituency', backLabel: 'Constituencies' },
+    assembly: { label: 'Assembly', unitTitle: 'Assembly Seats', unitNoun: 'assembly seats', unitSingular: 'Assembly Seat', backLabel: 'Assembly' }
+  };
+
+  function inferExploreFeatureMode(feat, modeArg) {
+    if (modeArg) return modeArg;
+    const p = (feat && feat.properties) || {};
+    if (p.DISTRICT || p.dtname || p.district) return 'districts';
+    if (p.ac_no != null || p.AC_NAME || p.ac_name) return 'assembly';
+    if (p.pc_id != null || p.pc_no != null || p.PC_NAME || p.pc_name) return 'constituencies';
+    return 'states';
+  }
+
+  function projectExploreFeatures(features, cacheKey, fixedBounds = null, boxW = 400, boxH = 416, padRatio = 0.05, modeArg = '') {
     if (cacheKey && state._explorePathCache && state._explorePathCache[cacheKey]) {
       return state._explorePathCache[cacheKey];
     }
@@ -13254,10 +14008,9 @@
       ];
     };
 
+    const dedupVerts = list.length > 350;
     const out = list.map((feat) => {
-      const modeKind = feat && feat.properties && (feat.properties.DISTRICT || feat.properties.dtname || feat.properties.district)
-        ? 'districts'
-        : 'states';
+      const modeKind = inferExploreFeatureMode(feat, modeArg);
       const geom = feat && feat.geometry;
       let d = '';
       if (geom && geom.coordinates) {
@@ -13266,22 +14019,35 @@
           const rings = polys[p];
           for (let r = 0; r < rings.length; r++) {
             const ring = rings[r];
+            let prevRx = null;
+            let prevRy = null;
+            let ptsWritten = 0;
             for (let i = 0; i < ring.length; i++) {
               const [px, py] = toPt(ring[i][0], ring[i][1]);
-              d += (i === 0 ? `M${px.toFixed(1)},${py.toFixed(1)}` : `L${px.toFixed(1)},${py.toFixed(1)}`);
+              if (dedupVerts && i > 0 && i < ring.length - 1) {
+                const rx = Math.round(px * 4) / 4;
+                const ry = Math.round(py * 4) / 4;
+                if (rx === prevRx && ry === prevRy) continue;
+                prevRx = rx;
+                prevRy = ry;
+              }
+              d += (ptsWritten === 0 ? `M${px.toFixed(1)},${py.toFixed(1)}` : `L${px.toFixed(1)},${py.toFixed(1)}`);
+              ptsWritten++;
             }
-            d += 'Z';
+            if (ptsWritten > 0) d += 'Z';
           }
         }
       }
       const c = featureCenter(feat);
       const [cx, cy] = c ? toPt(c[1], c[0]) : [boxW / 2, boxH / 2];
+      const fName = featureName(modeKind, feat);
+      const fParent = modeKind === 'states' ? '' : featureParentState(modeKind, feat);
       return {
         feat,
         fid: featureId(modeKind, feat),
-        name: featureName(modeKind, feat),
-        code: modeKind === 'states' ? featureStateCode(feat) : featureName('districts', feat).slice(0, 8),
-        parentState: modeKind === 'districts' ? featureParentState('districts', feat) : '',
+        name: fName,
+        code: modeKind === 'states' ? featureStateCode(feat) : fName.slice(0, 8),
+        parentState: fParent,
         d,
         cx,
         cy,
@@ -13304,17 +14070,93 @@
       { west: 66, east: 98, north: 38, south: 8 },
       400,
       416,
-      0
+      0,
+      'states'
     );
   }
 
   function getExploreDistrictPaths(stateName) {
-    if (!stateName || !allData.districts || !Array.isArray(allData.districts.features)) return [];
+    if (!allData.districts || !Array.isArray(allData.districts.features)) return [];
+    if (!stateName) {
+      return projectExploreFeatures(
+        allData.districts.features,
+        'districts::__india__',
+        { west: 66, east: 98, north: 38, south: 8 },
+        400,
+        416,
+        0,
+        'districts'
+      );
+    }
     const targetKey = canonicalStateKey(stateName);
     const list = allData.districts.features.filter(
       (f) => canonicalStateKey(featureParentState('districts', f)) === targetKey
     );
-    return projectExploreFeatures(list, `districts::${targetKey}`, null, 400, 416, 0.06);
+    return projectExploreFeatures(list, `districts::${targetKey}`, null, 400, 416, 0.06, 'districts');
+  }
+
+  function getExploreConstituencyPaths(geoScope = '', regionScope = '', delim = 'modern') {
+    const isPre = delim === 'pre2008';
+    const base = (isPre && allData.constituencies_pre2008 && allData.constituencies_pre2008.features)
+      ? allData.constituencies_pre2008.features
+      : ((allData.constituencies && allData.constituencies.features) || []);
+    if (!base.length) return [];
+    const sfCanon = geoScope ? canonicalStateKey(geoScope) : '';
+    const regDef = regionScope ? CONSTITUENCY_REGIONS.find((r) => r.name === regionScope) : null;
+    const regSet = regDef ? new Set(regDef.states.map((s) => canonicalStateKey(s))) : null;
+    const filtered = (sfCanon || regSet)
+      ? base.filter((f) => {
+          const pCanon = canonicalStateKey(featureParentState('constituencies', f));
+          const matchesSt = !sfCanon || pCanon === sfCanon
+            || (isPre && sfCanon === 'telangana' && pCanon === 'andhra pradesh' && TELANGANA_PRE2008_NAMES.has(normText(featureName('constituencies', f))))
+            || (isPre && sfCanon === 'ladakh' && normText(featureName('constituencies', f)) === 'ladakh');
+          const matchesReg = !regSet || regSet.has(pCanon);
+          return matchesSt && matchesReg;
+        })
+      : base;
+    const isInd = !sfCanon && !regSet;
+    const key = `constituencies::${delim}::${sfCanon || '__all__'}::${regionScope || '__all__'}`;
+    return projectExploreFeatures(
+      filtered,
+      key,
+      isInd ? { west: 66, east: 98, north: 38, south: 8 } : null,
+      400,
+      416,
+      isInd ? 0 : 0.06,
+      'constituencies'
+    );
+  }
+
+  function getExploreAssemblyPaths(geoScope = '', regionScope = '') {
+    if (!geoScope) {
+      const base = (allData.assembly_india && allData.assembly_india.features) || [];
+      if (!base.length) return [];
+      return projectExploreFeatures(
+        base,
+        'assembly::__india__',
+        { west: 66, east: 98, north: 38, south: 8 },
+        400,
+        416,
+        0,
+        'assembly'
+      );
+    }
+    const canon = canonicalStateKey(geoScope);
+    const fc = allData.assemblyByState && allData.assemblyByState[canon];
+    const base = (fc && fc.features) || [];
+    if (!base.length) return [];
+    const asmReg = regionScope ? getAssemblyRegionDefs(geoScope).find((r) => r.name === regionScope) : null;
+    const asmSet = asmReg ? new Set(asmReg.constituencies.map((c) => normText(c))) : null;
+    const list = asmSet ? base.filter((f) => asmSet.has(normText(featureName('assembly', f)))) : base;
+    return projectExploreFeatures(
+      list,
+      `assembly::${canon}::${regionScope || '__all__'}`,
+      null,
+      400,
+      416,
+      0.06,
+      'assembly'
+    );
   }
 
   function getStateRegionName(stateName) {
@@ -13420,28 +14262,47 @@
   }
 
   async function openExploreView() {
-    if (state.view !== 'map') return;
+    const curMode = currentGeoMode();
+    if (state.view === 'database' || !curMode || curMode === 'geo') return;
     stopTimelinePlayback();
     closeToolbarPopovers();
     hideHoverCard(true);
     state.detailsOpen = false;
     state.exploreOpen = true;
+    state._exploreReturnView = state.view;
 
-    if (state.drilledState) {
-      state.exploreState.mode = 'maps';
-      state.exploreState.geoScope = state.drilledState;
-      const distDs = activeDatasetForMode('districts') || resolveFallbackIndicator('districts');
-      if (distDs) state.exploreState.indId = distDs.id;
-      state.exploreState.slots = [];
-      state.exploreState.fromPeriod = '';
-      state.exploreState.toPeriod = '';
-      state.exploreState.corrIndId = '';
-      state.exploreState.corrXPeriod = '';
-      state.exploreState.corrYPeriod = '';
-    } else {
+    state.exploreState.geoLevel = curMode;
+    state.exploreState.slots = [];
+    state.exploreState.fromPeriod = '';
+    state.exploreState.toPeriod = '';
+    state.exploreState.corrIndId = '';
+    state.exploreState.corrXPeriod = '';
+    state.exploreState.corrYPeriod = '';
+    state.exploreState.compareItems = [];
+    state.exploreState.compareFromPeriod = '';
+    state.exploreState.compareToPeriod = '';
+    state.exploreState.compareGroupMenuOpen = '';
+
+    if (curMode === 'states') {
       state.exploreState.geoScope = '';
+      state.exploreState.regionScope = '';
       const activeDs = activeDatasetForMode('states') || resolveFallbackIndicator('states');
       if (activeDs) state.exploreState.indId = activeDs.id;
+    } else if (curMode === 'districts') {
+      state.exploreState.geoScope = state.drilledState || state.stateFilter || '';
+      state.exploreState.regionScope = '';
+      const distDs = activeDatasetForMode('districts') || resolveFallbackIndicator('districts');
+      if (distDs) state.exploreState.indId = distDs.id;
+    } else if (curMode === 'constituencies') {
+      state.exploreState.geoScope = state.stateFilter || '';
+      state.exploreState.regionScope = state.regionFilter || '';
+      const constDs = activeDatasetForMode('constituencies') || resolveFallbackIndicator('constituencies');
+      if (constDs) state.exploreState.indId = constDs.id;
+    } else if (curMode === 'assembly') {
+      state.exploreState.geoScope = state.assemblyState || '';
+      state.exploreState.regionScope = state.regionFilter || '';
+      const asmDs = activeDatasetForMode('assembly') || resolveFallbackIndicator('assembly');
+      if (asmDs) state.exploreState.indId = asmDs.id;
     }
 
     $('map-workspace').classList.add('hidden');
@@ -13922,6 +14783,937 @@
       top: items[0] || null,
       low: items.length ? items[items.length - 1] : null
     };
+  }
+
+  function getExploreBackLabel() {
+    const rv = state._exploreReturnView || state.view || 'map';
+    if (rv === 'districts') return 'Districts';
+    if (rv === 'constituencies') return 'Constituencies';
+    if (rv === 'assembly') return 'Assembly';
+    return 'India Map';
+  }
+
+  function buildExploreIndOptionsHtml(indList, selectedId) {
+    const byCat = new Map();
+    (indList || []).forEach((item) => {
+      const cat = item.category || 'Other';
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push(item);
+    });
+    return Array.from(byCat.entries()).map(([cat, list]) => `
+      <optgroup label="${escapeHtml(cat)}">
+        ${list.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === selectedId ? 'selected' : ''}>${escapeHtml(indDisplayName(item))}</option>`).join('')}
+      </optgroup>`).join('');
+  }
+
+  function buildExploreSectorHtml(ds) {
+    const sibs = getStateVariantSiblings(ds);
+    const hasSectorVariants = ['total', 'urban', 'rural'].filter((k) => Boolean(sibs.variants[k])).length > 1;
+    const activeVariantKey = parseIndicatorVariant(ds).variant || 'total';
+    const html = hasSectorVariants ? `
+      <div class="segmented" id="explore-sector-group" role="group" aria-label="Sector">
+        ${['total', 'urban', 'rural'].map((vk) => {
+          const target = sibs.variants[vk];
+          const lbl = vk.charAt(0).toUpperCase() + vk.slice(1);
+          return `<button type="button" class="seg-btn ${vk === activeVariantKey ? 'active' : ''}" data-exp-variant="${vk}" ${target ? '' : 'disabled'}>${lbl}</button>`;
+        }).join('')}
+      </div>` : '';
+    return { sibs, html };
+  }
+
+  function buildExploreLegendHtml(ds, isCat, globalScale, stops) {
+    if (isCat) return '';
+    return `
+      <div class="explore-shared-legend">
+        <span>${escapeHtml(formatDatasetValue(globalScale.min, ds, true, 'value'))}</span>
+        <div class="explore-legend-ramp" style="grid-template-columns:repeat(${stops.length},1fr)">
+          ${stops.map((c) => `<span style="background:${escapeHtml(c)}"></span>`).join('')}
+        </div>
+        <span>${escapeHtml(formatDatasetValue(globalScale.max, ds, true, 'value'))}</span>
+      </div>`;
+  }
+
+  function buildExploreTopbarHtml({ geoLevel, expMode, ds, legendHtml, eyebrow, geoSelectHtml = '', sectorHtml = '', indOptionsHtml }) {
+    const cmpLabel = geoLevel === 'states'
+      ? 'Compare States'
+      : (geoLevel === 'districts' ? 'Compare Districts' : 'Compare Seats');
+    const levelBtns = ['states', 'districts', 'constituencies', 'assembly'].map((lvl) => {
+      const lm = EXPLORE_LEVEL_META[lvl];
+      return `<button type="button" class="seg-btn ${geoLevel === lvl ? 'active' : ''}" data-exp-level="${lvl}">${escapeHtml(lm.label)}</button>`;
+    }).join('');
+    return `
+      <div class="explore-topbar">
+        <div class="explore-tb-row1">
+          <div class="explore-tb-nav">
+            <button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to ${escapeHtml(getExploreBackLabel())}</button>
+            <div class="explore-mode-seg" role="group" aria-label="Map level">${levelBtns}</div>
+            <div class="explore-mode-seg" role="group" aria-label="Explore mode">
+              <button type="button" class="seg-btn ${expMode === 'maps' ? 'active' : ''}" data-exp-mode="maps">Multi-Year Maps</button>
+              <button type="button" class="seg-btn ${expMode === 'compare' ? 'active' : ''}" data-exp-mode="compare">${escapeHtml(cmpLabel)}</button>
+            </div>
+          </div>
+          ${legendHtml || '<div class="explore-shared-legend" style="visibility:hidden"></div>'}
+        </div>
+        <div class="explore-tb-row2">
+          <div class="explore-title-block">
+            <span class="explore-eyebrow" title="${escapeHtml(eyebrow)}">${escapeHtml(eyebrow)}</span>
+            <h1 class="explore-title" title="${escapeHtml(indDisplayName(ds))}">${escapeHtml(indDisplayName(ds))}</h1>
+          </div>
+          <div class="explore-controls">
+            ${geoSelectHtml}
+            ${sectorHtml}
+            <select class="explore-select" id="explore-ind-select" aria-label="Primary indicator" title="${escapeHtml(indDisplayName(ds))}">${indOptionsHtml}</select>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  async function ensureExploreLevelAssets(geoLevel, geoScope = '') {
+    const tasks = [ensureScriptData('states'), ensureModeIndicatorsLoaded(geoLevel)];
+    if (geoLevel === 'districts') {
+      tasks.push(ensureScriptData('districts'));
+    } else if (geoLevel === 'constituencies') {
+      tasks.push(ensureScriptData('constituencies'), ensureScriptData('constituencies_pre2008'));
+    } else if (geoLevel === 'assembly') {
+      tasks.push(geoScope ? ensureAssemblyStateData(geoScope) : ensureScriptData('assembly_india'));
+    }
+    await Promise.all(tasks);
+  }
+
+  function resolveExploreGeoSelectHtml(geoLevel, geoScope, regionScope) {
+    if (geoLevel === 'states') {
+      const allGeoNames = getExploreStatePaths().map((s) => s.name).sort((a, b) => a.localeCompare(b));
+      const opts = `<option value="" selected>All India (States &amp; UTs)</option>` +
+        `<optgroup label="State Districts (${allGeoNames.length})">` +
+        allGeoNames.map((nm) => `<option value="dist::${escapeHtml(nm)}">${escapeHtml(nm)} (Districts)</option>`).join('') +
+        `</optgroup>`;
+      return `<select class="explore-select" id="explore-geo-select" aria-label="Select Country or State Districts">${opts}</select>`;
+    }
+    if (geoLevel === 'districts') {
+      const allGeoNames = getExploreStatePaths().map((s) => s.name).sort((a, b) => a.localeCompare(b));
+      const curKey = geoScope ? canonicalStateKey(geoScope) : '';
+      const opts = `<option value="" ${!curKey ? 'selected' : ''}>All India (Districts)</option>` +
+        `<optgroup label="State Districts (${allGeoNames.length})">` +
+        allGeoNames.map((nm) => `<option value="st::${escapeHtml(nm)}" ${curKey === canonicalStateKey(nm) ? 'selected' : ''}>${escapeHtml(nm)} (Districts)</option>`).join('') +
+        `</optgroup>`;
+      return `<select class="explore-select" id="explore-geo-select" aria-label="Select All India or State Districts">${opts}</select>`;
+    }
+    if (geoLevel === 'constituencies') {
+      const allGeoNames = getExploreStatePaths().map((s) => s.name).sort((a, b) => a.localeCompare(b));
+      const curKey = geoScope ? canonicalStateKey(geoScope) : '';
+      const opts = `<option value="" ${!curKey && !regionScope ? 'selected' : ''}>All India (543 Seats)</option>` +
+        `<optgroup label="Regions">` +
+        CONSTITUENCY_REGIONS.map((r) => `<option value="reg::${escapeHtml(r.name)}" ${!curKey && regionScope === r.name ? 'selected' : ''}>${escapeHtml(r.name)}</option>`).join('') +
+        `</optgroup>` +
+        `<optgroup label="States &amp; UTs (${allGeoNames.length})">` +
+        allGeoNames.map((nm) => `<option value="st::${escapeHtml(nm)}" ${curKey === canonicalStateKey(nm) ? 'selected' : ''}>${escapeHtml(nm)}</option>`).join('') +
+        `</optgroup>`;
+      return `<select class="explore-select" id="explore-geo-select" aria-label="Select India, Region, or State">${opts}</select>`;
+    }
+    if (geoLevel === 'assembly') {
+      const acStates = getAssemblyMetaList().slice().sort((a, b) => a.state.localeCompare(b.state));
+      const curKey = geoScope ? canonicalStateKey(geoScope) : '';
+      const asmRegs = geoScope ? getAssemblyRegionDefs(geoScope) : [];
+      let opts = `<option value="" ${!curKey ? 'selected' : ''}>All India Assembly</option>`;
+      if (asmRegs.length) {
+        opts += `<optgroup label="${escapeHtml(geoScope)} Regions">` +
+          asmRegs.map((r) => `<option value="asmreg::${escapeHtml(geoScope)}::${escapeHtml(r.name)}" ${regionScope === r.name ? 'selected' : ''}>${escapeHtml(geoScope)} · ${escapeHtml(r.name)}</option>`).join('') +
+          `</optgroup>`;
+      }
+      opts += `<optgroup label="States &amp; UTs (${acStates.length})">` +
+        acStates.map((m) => `<option value="st::${escapeHtml(m.state)}" ${curKey === canonicalStateKey(m.state) && !regionScope ? 'selected' : ''}>${escapeHtml(m.state)} (${m.totalSeats})</option>`).join('') +
+        `</optgroup>`;
+      return `<select class="explore-select" id="explore-geo-select" aria-label="Select Assembly State or Region">${opts}</select>`;
+    }
+    return '';
+  }
+
+  function getExploreScopePathsForLevel(geoLevel, geoScope, regionScope, periodLabel = '') {
+    if (geoLevel === 'states') return getExploreStatePaths();
+    if (geoLevel === 'districts') return getExploreDistrictPaths(geoScope);
+    if (geoLevel === 'constituencies') {
+      const delim = (periodLabel && isPre2008Period(periodLabel)) ? 'pre2008' : 'modern';
+      return getExploreConstituencyPaths(geoScope, regionScope, delim);
+    }
+    if (geoLevel === 'assembly') return getExploreAssemblyPaths(geoScope, regionScope);
+    return [];
+  }
+
+  function getExploreScopePeriodsAsc(ds, geoLevel, geoScope, regionScope, scopePaths) {
+    if (!ds) return [];
+    if (geoLevel === 'states') return getExplorePeriodsAsc(ds);
+    const rawPeriods = (ds.series && Array.isArray(ds.series.periods))
+      ? ds.series.periods
+      : (Array.isArray(ds.periods) ? ds.periods : []);
+    const scopeFids = new Set((scopePaths || []).map((p) => p.fid));
+    const dedup = new Map();
+    rawPeriods.forEach((p) => {
+      if (!p || !p.label) return;
+      if (geoLevel === 'assembly' && geoScope && p.is_latest_composite) return;
+      let hasData = false;
+      if (p.values) {
+        let checkSet = scopeFids;
+        if (geoLevel === 'constituencies' && isPre2008Period(p.label)) {
+          const prePaths = getExploreConstituencyPaths(geoScope, regionScope, 'pre2008');
+          checkSet = new Set(prePaths.map((x) => x.fid));
+        }
+        for (const fid of checkSet) {
+          const v = p.values[fid];
+          if (v != null && v !== '') {
+            hasData = true;
+            break;
+          }
+        }
+      } else {
+        hasData = (p.matched_count == null || p.matched_count > 0) && (p.count == null || p.count > 0);
+      }
+      if (!hasData) return;
+      const lbl = String(p.label);
+      const sVal = Number(p.sort) || 0;
+      const prev = dedup.get(lbl);
+      if (!prev || sVal > prev.sort) {
+        dedup.set(lbl, { label: lbl, sort: sVal, isLatestComposite: Boolean(p.is_latest_composite) });
+      }
+    });
+    return Array.from(dedup.values()).sort((a, b) => {
+      if (a.label === 'Static' && b.label !== 'Static') return 1;
+      if (b.label === 'Static' && a.label !== 'Static') return -1;
+      if (a.isLatestComposite && !b.isLatestComposite) return 1;
+      if (b.isLatestComposite && !a.isLatestComposite) return -1;
+      if (a.sort !== b.sort) return a.sort - b.sort;
+      return a.label.localeCompare(b.label);
+    });
+  }
+
+  function wireExploreCommonTopbarEvents(shell, ds, sibs) {
+    if ($('explore-back-btn')) $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
+    shell.querySelectorAll('[data-exp-level]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextLevel = btn.dataset.expLevel;
+        if (!nextLevel || nextLevel === state.exploreState.geoLevel) return;
+        const prevDs = ds;
+        let nextGeo = state.exploreState.geoScope || '';
+        if (nextLevel === 'states') {
+          nextGeo = '';
+        } else if (nextLevel === 'assembly' && nextGeo && !getAssemblyMetaItem(nextGeo)) {
+          nextGeo = '';
+        }
+        await ensureExploreLevelAssets(nextLevel, nextGeo);
+        const nextList = datasetsForMode(nextLevel);
+        const matched = findMatchingIndicatorAcrossLevels(prevDs, nextList);
+        state.exploreState.geoLevel = nextLevel;
+        state.exploreState.geoScope = nextGeo;
+        state.exploreState.regionScope = '';
+        state.exploreState.indId = (matched && matched.id) || (activeDatasetForMode(nextLevel) || nextList[0] || {}).id || '';
+        if (nextLevel === 'states') {
+          if (state.exploreState.compareBy !== 'states' && state.exploreState.compareBy !== 'region') {
+            state.exploreState.compareBy = 'states';
+          }
+        } else {
+          state.exploreState.compareBy = 'items';
+        }
+        state.exploreState.slots = [];
+        state.exploreState.fromPeriod = '';
+        state.exploreState.toPeriod = '';
+        state.exploreState.corrIndId = '';
+        state.exploreState.corrXPeriod = '';
+        state.exploreState.corrYPeriod = '';
+        state.exploreState.compareItems = [];
+        state.exploreState.compareItemGroupA = '';
+        state.exploreState.compareItemGroupB = '';
+        state.exploreState.compareFromPeriod = '';
+        state.exploreState.compareToPeriod = '';
+        state.exploreState.compareGroupMenuOpen = '';
+        await renderExplorePage();
+      });
+    });
+    shell.querySelectorAll('[data-exp-mode]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        state.exploreState.compareGroupMenuOpen = '';
+        state.exploreState.mode = btn.dataset.expMode;
+        if (state.exploreState.geoLevel === 'states' && state.exploreState.mode === 'compare') {
+          const stList = datasetsForMode('states');
+          const matchedSt = findMatchingIndicatorAcrossLevels(ds, stList);
+          if (matchedSt) state.exploreState.indId = matchedSt.id;
+        }
+        state.exploreState.compareFromPeriod = '';
+        state.exploreState.compareToPeriod = '';
+        await renderExplorePage();
+      });
+    });
+    if ($('explore-geo-select')) {
+      $('explore-geo-select').addEventListener('change', async (e) => {
+        const val = String(e.target.value || '');
+        const prevDs = ds;
+        let nextLevel = state.exploreState.geoLevel || 'states';
+        let nextGeo = '';
+        let nextReg = '';
+        if (val.startsWith('dist::')) {
+          nextLevel = 'districts';
+          nextGeo = val.slice(6);
+        } else if (val.startsWith('st::')) {
+          nextGeo = val.slice(4);
+        } else if (val.startsWith('reg::')) {
+          nextReg = val.slice(5);
+        } else if (val.startsWith('asmreg::')) {
+          const parts = val.slice(8).split('::');
+          nextGeo = parts[0] || '';
+          nextReg = parts.slice(1).join('::');
+        }
+        const levelChanged = nextLevel !== state.exploreState.geoLevel;
+        state.exploreState.geoLevel = nextLevel;
+        state.exploreState.geoScope = nextGeo;
+        state.exploreState.regionScope = nextReg;
+        await ensureExploreLevelAssets(nextLevel, nextGeo);
+        if (levelChanged || (prevDs && prevDs.mode !== nextLevel)) {
+          const nextList = datasetsForMode(nextLevel);
+          const matched = findMatchingIndicatorAcrossLevels(prevDs, nextList);
+          const pref = nextList.find((d) => (d.periods || []).length >= 2);
+          state.exploreState.indId = (matched && matched.id) || (activeDatasetForMode(nextLevel) || pref || nextList[0] || {}).id || '';
+        }
+        state.exploreState.slots = [];
+        state.exploreState.fromPeriod = '';
+        state.exploreState.toPeriod = '';
+        state.exploreState.corrIndId = '';
+        state.exploreState.corrXPeriod = '';
+        state.exploreState.corrYPeriod = '';
+        state.exploreState.compareItems = [];
+        state.exploreState.compareItemGroupA = '';
+        state.exploreState.compareItemGroupB = '';
+        state.exploreState.compareFromPeriod = '';
+        state.exploreState.compareToPeriod = '';
+        await renderExplorePage();
+      });
+    }
+    if ($('explore-ind-select')) {
+      $('explore-ind-select').addEventListener('change', async (e) => {
+        state.exploreState.indId = e.target.value;
+        state.exploreState.slots = [];
+        state.exploreState.fromPeriod = '';
+        state.exploreState.toPeriod = '';
+        state.exploreState.corrXPeriod = '';
+        state.exploreState.compareFromPeriod = '';
+        state.exploreState.compareToPeriod = '';
+        await renderExplorePage();
+      });
+    }
+    shell.querySelectorAll('[data-exp-variant]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = sibs.variants[btn.dataset.expVariant];
+        if (!target) return;
+        state.exploreState.indId = target.id;
+        await renderExplorePage();
+      });
+    });
+  }
+
+  function resolveCompareScopeGroups(geoLevel, geoScope, allPaths) {
+    if (geoLevel === 'constituencies' && !geoScope) {
+      return CONSTITUENCY_REGIONS.map((r) => {
+        const sSet = new Set(r.states.map((s) => canonicalStateKey(s)));
+        return {
+          key: r.name,
+          label: r.name,
+          paths: allPaths.filter((p) => sSet.has(canonicalStateKey(p.parentState)))
+        };
+      }).filter((g) => g.paths.length > 0);
+    }
+    if (geoLevel === 'assembly' && geoScope) {
+      const asmRegs = getAssemblyRegionDefs(geoScope);
+      if (asmRegs.length) {
+        return asmRegs.map((r) => {
+          const cSet = new Set(r.constituencies.map((c) => normText(c)));
+          return {
+            key: r.name,
+            label: `${geoScope} · ${r.name}`,
+            paths: allPaths.filter((p) => cSet.has(normText(p.name)))
+          };
+        }).filter((g) => g.paths.length > 0);
+      }
+    }
+    const bySt = new Map();
+    allPaths.forEach((p) => {
+      const st = p.parentState || '';
+      if (!st) return;
+      if (!bySt.has(st)) bySt.set(st, []);
+      bySt.get(st).push(p);
+    });
+    if (bySt.size < 2) return [];
+    return Array.from(bySt.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([st, paths]) => ({ key: st, label: st, paths }));
+  }
+
+  function renderExploreCategoricalAnalysisHtml(ds, periodsAsc, fromP, toP, geoLevel, geoScope, regionScope, scopePaths, catColorMap, lvlMeta) {
+    const getSlotPaths = (pLbl) => (geoLevel === 'constituencies' && isPre2008Period(pLbl))
+      ? getExploreConstituencyPaths(geoScope, regionScope, 'pre2008')
+      : scopePaths;
+    const tallyPeriod = (pLbl) => {
+      const vm = getExplorePeriodValuesMap(ds, pLbl);
+      const pts = getSlotPaths(pLbl);
+      const counts = {};
+      let matched = 0;
+      pts.forEach((sp) => {
+        const raw = vm[sp.fid];
+        if (raw == null || raw === '') return;
+        const k = String(raw);
+        counts[k] = (counts[k] || 0) + 1;
+        matched++;
+      });
+      return { counts, matched, total: pts.length };
+    };
+
+    const toTally = tallyPeriod(toP);
+    const hasMulti = periodsAsc.length >= 2 && fromP !== toP;
+    const fromTally = hasMulti ? tallyPeriod(fromP) : null;
+    const allKeys = Array.from(new Set([
+      ...Object.keys(toTally.counts),
+      ...(fromTally ? Object.keys(fromTally.counts) : [])
+    ]));
+    const rows = allKeys.map((k) => {
+      const toC = toTally.counts[k] || 0;
+      const fromC = fromTally ? (fromTally.counts[k] || 0) : null;
+      const diff = fromC != null ? (toC - fromC) : null;
+      const share = toTally.matched > 0 ? (toC / toTally.matched) * 100 : 0;
+      return { key: k, toC, fromC, diff, share, color: (catColorMap && catColorMap[k]) || '#14b8a6' };
+    }).sort((a, b) => b.toC - a.toC || a.key.localeCompare(b.key));
+
+    const leader = rows[0] || null;
+    const runner = rows[1] || null;
+    const gainers = rows.slice().filter((r) => r.diff != null).sort((a, b) => b.diff - a.diff);
+    const topGain = gainers[0] && gainers[0].diff > 0 ? gainers[0] : null;
+    const maxCount = Math.max(1, ...rows.map((r) => r.toC));
+
+    const fromOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === fromP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+    const toOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === toP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+
+    const tableRowsHtml = rows.slice(0, 16).map((r) => {
+      const pctW = (r.toC / maxCount) * 100;
+      const diffStr = r.diff == null ? '—' : (r.diff > 0 ? `+${r.diff}` : (r.diff < 0 ? `${r.diff}` : '0'));
+      const diffCls = r.diff == null || r.diff === 0 ? '' : (r.diff > 0 ? 'explore-delta-pos' : 'explore-delta-neg');
+      return `
+        <tr>
+          <td>
+            <div class="explore-cat-cell">
+              <span class="explore-cat-swatch" style="background:${escapeHtml(r.color)}"></span>
+              <strong>${escapeHtml(r.key)}</strong>
+            </div>
+          </td>
+          <td style="min-width:140px"><div class="explore-cat-bar-track"><span style="width:${pctW.toFixed(1)}%;background:${escapeHtml(r.color)}"></span></div></td>
+          ${hasMulti ? `<td class="num">${r.fromC}</td>` : ''}
+          <td class="num"><strong>${r.toC}</strong></td>
+          <td class="num">${r.share.toFixed(1)}%</td>
+          ${hasMulti ? `<td class="num ${diffCls}"><strong>${diffStr}</strong></td>` : ''}
+        </tr>`;
+    }).join('');
+
+    return `
+      <section class="explore-section">
+        <div class="explore-sec-hdr">
+          <div>
+            <h2 class="explore-sec-title">${hasMulti ? `Category Shift (${escapeHtml(fromP)} → ${escapeHtml(toP)})` : `Category Breakdown (${escapeHtml(toP)})`}</h2>
+            <div class="explore-sec-sub">Distribution of ${escapeHtml(indDisplayName(ds))} across ${toTally.total} ${escapeHtml(lvlMeta.unitNoun)}</div>
+          </div>
+          ${periodsAsc.length >= 2 ? `
+            <div class="explore-controls">
+              <span style="font-size:12px;color:var(--text-3)">From</span>
+              <select class="explore-select" id="explore-from-select" aria-label="From period">${fromOpts}</select>
+              <span style="font-size:12px;color:var(--text-3)">To</span>
+              <select class="explore-select" id="explore-to-select" aria-label="To period">${toOpts}</select>
+            </div>` : ''}
+        </div>
+
+        <div class="explore-kpi-grid">
+          <div class="explore-kpi-card">
+            <div class="explore-kpi-lbl">Leading (${escapeHtml(toP)})</div>
+            <div class="explore-kpi-val">${escapeHtml(leader ? leader.key : '—')}</div>
+            <div class="explore-kpi-sub">${leader ? `${leader.toC} ${lvlMeta.unitNoun} (${leader.share.toFixed(1)}%)` : 'No data'}</div>
+          </div>
+          <div class="explore-kpi-card">
+            <div class="explore-kpi-lbl">Runner-Up</div>
+            <div class="explore-kpi-val">${escapeHtml(runner ? runner.key : '—')}</div>
+            <div class="explore-kpi-sub">${runner ? `${runner.toC} ${lvlMeta.unitNoun} (${runner.share.toFixed(1)}%)` : '—'}</div>
+          </div>
+          <div class="explore-kpi-card">
+            <div class="explore-kpi-lbl">${hasMulti ? 'Largest Gain' : 'Distinct Classes'}</div>
+            <div class="explore-kpi-val ${topGain ? 'explore-delta-pos' : ''}">${hasMulti ? (topGain ? `+${topGain.diff}` : '0') : String(rows.length)}</div>
+            <div class="explore-kpi-sub">${hasMulti ? (topGain ? `${topGain.key} (${topGain.fromC} → ${topGain.toC})` : 'No net gainers') : `Observed in ${toP}`}</div>
+          </div>
+          <div class="explore-kpi-card">
+            <div class="explore-kpi-lbl">Reporting Coverage</div>
+            <div class="explore-kpi-val">${toTally.matched} / ${toTally.total}</div>
+            <div class="explore-kpi-sub">${toTally.total ? Math.round((toTally.matched / toTally.total) * 100) : 0}% in ${escapeHtml(toP)}</div>
+          </div>
+        </div>
+
+        <div class="explore-cmp-table-wrap">
+          <table class="explore-cmp-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Share Bar</th>
+                ${hasMulti ? `<th class="num">${escapeHtml(fromP)}</th>` : ''}
+                <th class="num">${escapeHtml(toP)}</th>
+                <th class="num">Share</th>
+                ${hasMulti ? `<th class="num">Change</th>` : ''}
+              </tr>
+            </thead>
+            <tbody>${tableRowsHtml}</tbody>
+          </table>
+        </div>
+      </section>`;
+  }
+
+  async function renderExploreGenericComparePage(shell, { geoLevel, geoScope, regionScope, scopeIndicators }) {
+    const lvlMeta = EXPLORE_LEVEL_META[geoLevel] || EXPLORE_LEVEL_META.districts;
+    const allPaths = getExploreScopePathsForLevel(geoLevel, geoScope, regionScope);
+    if (!allPaths.length) {
+      shell.innerHTML = `<div class="explore-topbar"><div class="explore-tb-row1"><div class="explore-tb-nav"><button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to ${escapeHtml(getExploreBackLabel())}</button></div></div><div>No boundaries loaded for ${escapeHtml(lvlMeta.label)}.</div></div>`;
+      if ($('explore-back-btn')) $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
+      return;
+    }
+
+    let ds = scopeIndicators.find((d) => d.id === state.exploreState.indId)
+      || activeDatasetForMode(geoLevel)
+      || scopeIndicators[0];
+    state.exploreState.indId = ds.id;
+    await ensureSeriesLoaded(ds);
+
+    const periodsAsc = getExploreScopePeriodsAsc(ds, geoLevel, geoScope, regionScope, allPaths);
+    const validLabels = new Set(periodsAsc.map((p) => p.label));
+    if (!validLabels.has(state.exploreState.compareFromPeriod)) {
+      state.exploreState.compareFromPeriod = (periodsAsc[0] && periodsAsc[0].label) || '';
+    }
+    if (!validLabels.has(state.exploreState.compareToPeriod)) {
+      state.exploreState.compareToPeriod = (periodsAsc[periodsAsc.length - 1] && periodsAsc[periodsAsc.length - 1].label) || '';
+    }
+    const fromP = state.exploreState.compareFromPeriod;
+    const toP = state.exploreState.compareToPeriod;
+    const multiPeriod = periodsAsc.length >= 2 && fromP !== toP;
+    const isCat = ds.valueType === 'categorical';
+
+    const byFidMap = new Map(allPaths.map((sp) => [sp.fid, sp]));
+    const showParentSuffix = !geoScope && allPaths.some((p) => Boolean(p.parentState));
+    const displayItemTitle = (sp) => (showParentSuffix && sp.parentState) ? `${sp.name} (${sp.parentState})` : sp.name;
+    const sortedPaths = allPaths.slice().sort((a, b) => displayItemTitle(a).localeCompare(displayItemTitle(b)));
+    const toVals = getExplorePeriodValuesMap(ds, toP);
+    const fromVals = getExplorePeriodValuesMap(ds, fromP);
+
+    const scopeGroups = resolveCompareScopeGroups(geoLevel, geoScope, allPaths);
+    const hasGroupCompare = scopeGroups.length >= 2;
+    const cmpBy = (hasGroupCompare && state.exploreState.compareBy === 'region') ? 'region' : 'items';
+    state.exploreState.compareBy = cmpBy;
+
+    const reportedPool = sortedPaths.filter((sp) => toVals[sp.fid] != null && toVals[sp.fid] !== '');
+    const pickPool = reportedPool.length >= 2 ? reportedPool : sortedPaths;
+    let rawItems = Array.isArray(state.exploreState.compareItems) ? state.exploreState.compareItems.filter((fid) => byFidMap.has(fid)) : [];
+    if (rawItems.length < 2) {
+      rawItems = pickPool.slice(0, 3).map((sp) => sp.fid);
+    }
+    rawItems = rawItems.slice(0, 5);
+    state.exploreState.compareItems = rawItems;
+    const targetPaths = rawItems.map((fid) => byFidMap.get(fid)).filter(Boolean);
+
+    const allowedFidSet = new Set(allPaths.map((p) => p.fid));
+    const stops = getSchemeStops(ds, 'value');
+    const globalScale = isCat ? { min: 0, max: 1 } : computeExploreGlobalScale(ds, periodsAsc, allowedFidSet);
+    let catColorMap = null;
+    if (isCat) {
+      const catCounts = {};
+      periodsAsc.forEach((p) => {
+        const vm = getExplorePeriodValuesMap(ds, p.label);
+        allPaths.forEach((sp) => {
+          const v = vm[sp.fid];
+          if (v != null && v !== '') catCounts[String(v)] = (catCounts[String(v)] || 0) + 1;
+        });
+      });
+      const allCats = (ds.series && Array.isArray(ds.series.all_categories) && ds.series.all_categories.length)
+        ? ds.series.all_categories
+        : Object.keys(catCounts).sort();
+      catColorMap = resolveCategoryColorPlan(ds, allCats, catCounts).categoryColors;
+    }
+
+    const rankMap = isCat ? {} : computeExploreStateRankMap(ds, toP, allPaths);
+    const scopeNums = [];
+    allPaths.forEach((sp) => {
+      const v = toVals[sp.fid];
+      if (v != null && v !== '' && Number.isFinite(Number(v))) scopeNums.push(Number(v));
+    });
+    const summable = isSummableIndicator(ds);
+    const scopeAvg = scopeNums.length ? (scopeNums.reduce((s, x) => s + x, 0) / scopeNums.length) : null;
+    const scopeTotOrAvg = scopeNums.length ? (summable ? scopeNums.reduce((s, x) => s + x, 0) : scopeAvg) : null;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const borderStroke = isLight ? 'rgba(15, 23, 42, 0.36)' : 'rgba(226, 232, 240, 0.28)';
+
+    const indOptionsHtml = buildExploreIndOptionsHtml(scopeIndicators, ds.id);
+    const geoSelectHtml = resolveExploreGeoSelectHtml(geoLevel, geoScope, regionScope);
+    const { sibs, html: sectorHtml } = buildExploreSectorHtml(ds);
+
+    let pickersHtml = '';
+    let topBandHtml = '';
+    let chartsBandHtml = '';
+    let scorecardHtml = '';
+    let regNameByFid = {};
+
+    const numericInds = scopeIndicators.filter((d) => d.valueType !== 'categorical');
+    const pickedScore = [];
+    if (!isCat) pickedScore.push(ds);
+    numericInds.forEach((d) => {
+      if (pickedScore.length >= 6) return;
+      if (!pickedScore.some((x) => x.id === d.id)) pickedScore.push(d);
+    });
+
+    if (cmpBy === 'region' && hasGroupCompare) {
+      const findGrp = (k, fallbackIdx) => scopeGroups.find((g) => g.key === k) || scopeGroups[fallbackIdx] || scopeGroups[0];
+      const grpA = findGrp(state.exploreState.compareItemGroupA, 0);
+      const grpB = findGrp(state.exploreState.compareItemGroupB, Math.min(1, scopeGroups.length - 1));
+      state.exploreState.compareItemGroupA = grpA.key;
+      state.exploreState.compareItemGroupB = grpB.key;
+      const gA = { key: 'A', label: grpA.label, color: '#14b8a6', paths: grpA.paths };
+      const gB = { key: 'B', label: grpB.label, color: '#f59e0b', paths: grpB.paths };
+
+      const optsA = scopeGroups.map((g) => `<option value="${escapeHtml(g.key)}" ${g.key === grpA.key ? 'selected' : ''}>${escapeHtml(g.label)} (${g.paths.length})</option>`).join('');
+      const optsB = scopeGroups.map((g) => `<option value="${escapeHtml(g.key)}" ${g.key === grpB.key ? 'selected' : ''}>${escapeHtml(g.label)} (${g.paths.length})</option>`).join('');
+      pickersHtml = `
+        <label class="explore-cmp-slot"><span class="explore-cmp-dot" style="background:#14b8a6"></span><select class="explore-select" id="explore-cmp-itemgrp-a">${optsA}</select></label>
+        <span style="font-size:11.5px;color:var(--text-3);font-weight:700">vs</span>
+        <label class="explore-cmp-slot"><span class="explore-cmp-dot" style="background:#f59e0b"></span><select class="explore-select" id="explore-cmp-itemgrp-b">${optsB}</select></label>`;
+
+      const renderDual = (grp) => {
+        const stats = summarizeExploreGroupStats(grp.paths, ds, toVals, fromVals, multiPeriod, isCat, summable, scopeTotOrAvg);
+        const proj = projectExploreFeatures(grp.paths.map((s) => s.feat), `cmpitemgrp::${geoLevel}::${grp.label}::${grp.paths.length}`, null, 280, 220, 0.08, geoLevel);
+        const polysHtml = proj.map((rp) => {
+          const fill = exploreColorForVal(ds, toVals[rp.fid], globalScale.min, globalScale.max, stops, catColorMap);
+          return `<path class="explore-state-poly explore-cmp-reg-poly" data-fid="${escapeHtml(rp.fid)}" d="${rp.d}" fill="${escapeHtml(fill)}" stroke="${borderStroke}" stroke-width="0.9"/>`;
+        }).join('');
+        grp.paths.forEach((sp) => { regNameByFid[sp.fid] = sp.name; });
+        const shiftColor = stats.delta != null ? getDeltaTextColor(stats.delta, ds) : 'var(--text)';
+        return `
+          <div class="explore-cmp-dual-card" style="border-top-color:${grp.color}">
+            <div class="explore-cmp-card-hdr">
+              <div class="explore-cmp-card-title"><span class="explore-cmp-dot" style="background:${grp.color}"></span><span>${escapeHtml(grp.label)}</span></div>
+              <span class="explore-cmp-region-pill">${stats.reportingCount}/${stats.totalStates} ${escapeHtml(lvlMeta.unitNoun)} · ${escapeHtml(toP || 'Latest')}</span>
+            </div>
+            <div class="explore-cmp-dual-body">
+              <div class="explore-cmp-dual-map"><svg viewBox="0 0 280 220" xmlns="http://www.w3.org/2000/svg">${polysHtml}</svg></div>
+              <div class="explore-cmp-metrics">
+                <div class="explore-kpi-lbl">${summable ? 'Group Total' : 'Group Average'} (${escapeHtml(toP || 'Latest')})</div>
+                <div class="explore-cmp-main-val">${escapeHtml(!isCat && stats.statTo != null ? formatDatasetValue(stats.statTo, ds, true, 'value') : `${stats.reportingCount} ${lvlMeta.unitNoun}`)}</div>
+                ${!isCat && stats.delta != null ? `<div class="explore-cmp-sub-row"><span>${escapeHtml(fromP)} → ${escapeHtml(toP)}</span><strong style="color:${shiftColor}">${escapeHtml(formatExploreDelta(stats.delta, ds))}</strong></div>` : ''}
+                ${stats.top ? `<div class="explore-cmp-sub-row"><span>Highest</span><strong>${escapeHtml(stats.top.name)} (${escapeHtml(formatDatasetValue(stats.top.val, ds, true, 'value'))})</strong></div>` : ''}
+                ${stats.low && stats.low.fid !== (stats.top && stats.top.fid) ? `<div class="explore-cmp-sub-row"><span>Lowest</span><strong>${escapeHtml(stats.low.name)} (${escapeHtml(formatDatasetValue(stats.low.val, ds, true, 'value'))})</strong></div>` : ''}
+              </div>
+            </div>
+          </div>`;
+      };
+      topBandHtml = `<div class="explore-cmp-dual-grid">${renderDual(gA)}${renderDual(gB)}</div>`;
+
+      if (!isCat) {
+        const grpSeries = [gA, gB].map((grp) => ({
+          fid: grp.key,
+          name: grp.label,
+          color: grp.color,
+          points: periodsAsc.map((p) => {
+            const vm = getExplorePeriodValuesMap(ds, p.label);
+            const nums = grp.paths.map((sp) => vm[sp.fid]).filter((x) => x != null && x !== '' && Number.isFinite(Number(x))).map(Number);
+            if (!nums.length) return null;
+            const s = nums.reduce((acc, x) => acc + x, 0);
+            return summable ? s : s / nums.length;
+          })
+        }));
+        const trajRes = renderExploreCompareTrajectorySvg(ds, periodsAsc, grpSeries, null);
+        state._exploreCmpPtMeta = (trajRes && trajRes.ptMeta) ? trajRes.ptMeta : [];
+        const barRows = [...gA.paths.map((sp) => ({ sp, c: gA.color })), ...gB.paths.map((sp) => ({ sp, c: gB.color }))].slice(0, 60).map(({ sp, c }) => {
+          const nTo = (toVals[sp.fid] != null && toVals[sp.fid] !== '' && Number.isFinite(Number(toVals[sp.fid]))) ? Number(toVals[sp.fid]) : null;
+          const nFrom = (fromVals[sp.fid] != null && fromVals[sp.fid] !== '' && Number.isFinite(Number(fromVals[sp.fid]))) ? Number(fromVals[sp.fid]) : null;
+          return { fid: sp.fid, name: sp.name, val: nTo, delta: (multiPeriod && nTo != null && nFrom != null) ? (nTo - nFrom) : null, color: c };
+        }).sort((a, b) => (b.val ?? -Infinity) - (a.val ?? -Infinity));
+        state._exploreCmpBarRowsByFid = Object.fromEntries(barRows.map((r) => [r.fid, r]));
+        chartsBandHtml = `
+          <section class="explore-section">
+            <div class="explore-charts-grid">
+              <div class="explore-chart-panel">
+                <div class="explore-chart-hdr"><span class="explore-chart-title">${escapeHtml(gA.label)} vs ${escapeHtml(gB.label)} Trajectory</span></div>
+                <div>${typeof trajRes === 'string' ? trajRes : trajRes.svg}</div>
+              </div>
+              <div class="explore-chart-panel">
+                <div class="explore-chart-hdr"><span class="explore-chart-title">${escapeHtml(lvlMeta.unitTitle)} Ranked (${escapeHtml(toP || 'Latest')})</span></div>
+                <div class="explore-updown-scroll">${renderExploreCompareBarsSvg(barRows, ds, multiPeriod)}</div>
+              </div>
+            </div>
+          </section>`;
+      }
+
+      await Promise.all(pickedScore.map((item) => ensureSeriesLoaded(item)));
+      const scoreRowsHtml = pickedScore.map((item) => {
+        const pList = getExploreScopePeriodsAsc(item, geoLevel, geoScope, regionScope, allPaths);
+        const latestP = (pList[pList.length - 1] && pList[pList.length - 1].label) || item.year || 'Static';
+        const vm = getExplorePeriodValuesMap(item, latestP);
+        const itSum = isSummableIndicator(item);
+        const aggFor = (paths) => {
+          const arr = paths.map((sp) => vm[sp.fid]).filter((x) => x != null && x !== '' && Number.isFinite(Number(x))).map(Number);
+          if (!arr.length) return null;
+          const s = arr.reduce((a, b) => a + b, 0);
+          return itSum ? s : s / arr.length;
+        };
+        const valA = aggFor(gA.paths);
+        const valB = aggFor(gB.paths);
+        const diffAB = (valA != null && valB != null) ? (valA - valB) : null;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(indDisplayName(item))}</strong><span class="explore-cmp-ind-period">${escapeHtml(latestP)}</span></td>
+            <td class="num">${escapeHtml(valA != null ? formatDatasetValue(valA, item, true, 'value') : '—')}</td>
+            <td class="num">${escapeHtml(valB != null ? formatDatasetValue(valB, item, true, 'value') : '—')}</td>
+            <td class="num" style="color:${diffAB != null ? getDeltaTextColor(diffAB, item) : 'var(--text-2)'}">${escapeHtml(diffAB != null ? formatExploreDelta(diffAB, item) : '—')}</td>
+          </tr>`;
+      }).join('');
+      scorecardHtml = pickedScore.length ? `
+        <section class="explore-section">
+          <div class="explore-sec-hdr"><h2 class="explore-sec-title">Cross-Indicator Scorecard</h2></div>
+          <div class="explore-cmp-table-wrap">
+            <table class="explore-cmp-table">
+              <thead><tr><th>Indicator</th><th class="num">${escapeHtml(gA.label)}</th><th class="num">${escapeHtml(gB.label)}</th><th class="num">Gap (A − B)</th></tr></thead>
+              <tbody>${scoreRowsHtml}</tbody>
+            </table>
+          </div>
+        </section>` : '';
+    } else {
+      const slotsHtml = targetPaths.map((curSp, idx) => {
+        const opts = sortedPaths.map((sp) => `<option value="${escapeHtml(sp.fid)}" ${sp.fid === curSp.fid ? 'selected' : ''}>${escapeHtml(displayItemTitle(sp))}</option>`).join('');
+        const rmBtn = targetPaths.length > 2 ? `<button type="button" class="explore-cmp-rm-btn" data-cmp-rm="${idx}" title="Remove" aria-label="Remove">&times;</button>` : '';
+        return `
+          <label class="explore-cmp-slot">
+            <span class="explore-cmp-dot" style="background:${EXPLORE_CMP_PALETTE[idx % EXPLORE_CMP_PALETTE.length]}"></span>
+            <select class="explore-select explore-cmp-item-sel" data-cmp-slot="${idx}">${opts}</select>
+            ${rmBtn}
+          </label>`;
+      }).join('');
+      const addBtn = targetPaths.length < 5 ? `<button type="button" class="btn btn-sm btn-ghost explore-cmp-add-btn" id="explore-cmp-add-item">+ Add (${targetPaths.length}/5)</button>` : '';
+      pickersHtml = slotsHtml + addBtn;
+
+      const cardsHtml = targetPaths.map((sp, idx) => {
+        const accent = EXPLORE_CMP_PALETTE[idx % EXPLORE_CMP_PALETTE.length];
+        const rawTo = toVals[sp.fid];
+        const rawFrom = fromVals[sp.fid];
+        const numTo = (rawTo != null && rawTo !== '' && Number.isFinite(Number(rawTo))) ? Number(rawTo) : null;
+        const numFrom = (rawFrom != null && rawFrom !== '' && Number.isFinite(Number(rawFrom))) ? Number(rawFrom) : null;
+        const delta = (multiPeriod && !isCat && numTo != null && numFrom != null) ? (numTo - numFrom) : null;
+        const vsScope = (!isCat && numTo != null && scopeAvg != null) ? (numTo - scopeAvg) : null;
+        const rInfo = rankMap[sp.fid];
+        const mini = projectExploreFeatures([sp.feat], `cmp1::${geoLevel}::${sp.fid}`, null, 220, 180, 0.08, geoLevel)[0];
+        const fill = exploreColorForVal(ds, rawTo, globalScale.min, globalScale.max, stops, catColorMap);
+        return `
+          <div class="explore-cmp-state-card" style="border-top-color:${accent}">
+            <div class="explore-cmp-card-hdr">
+              <div class="explore-cmp-card-title"><span class="explore-cmp-dot" style="background:${accent}"></span><span>${escapeHtml(sp.name)}</span></div>
+              ${sp.parentState ? `<span class="explore-cmp-region-pill">${escapeHtml(sp.parentState)}</span>` : ''}
+            </div>
+            <div class="explore-cmp-card-body">
+              <div class="explore-cmp-mini-map"><svg viewBox="0 0 220 180" xmlns="http://www.w3.org/2000/svg"><path d="${mini ? mini.d : ''}" fill="${escapeHtml(fill)}" stroke="${borderStroke}" stroke-width="1.3"/></svg></div>
+              <div class="explore-cmp-metrics">
+                <div class="explore-kpi-lbl">${escapeHtml(toP || 'Latest')} Value</div>
+                <div class="explore-cmp-main-val">${escapeHtml(rawTo != null && rawTo !== '' ? (isCat ? String(rawTo) : formatDatasetValue(rawTo, ds, true, 'value')) : 'No data')}</div>
+                ${rInfo ? `<div class="explore-cmp-sub-row"><span>Scope Rank</span><strong>#${rInfo.rank} / ${rInfo.total}</strong></div>` : ''}
+                ${delta != null ? `<div class="explore-cmp-sub-row"><span>${escapeHtml(fromP)} → ${escapeHtml(toP)}</span><strong style="color:${getDeltaTextColor(delta, ds)}">${escapeHtml(formatExploreDelta(delta, ds))}</strong></div>` : ''}
+                ${vsScope != null ? `<div class="explore-cmp-sub-row"><span>vs Scope Avg</span><strong style="color:${getDeltaTextColor(vsScope, ds)}">${escapeHtml(formatExploreDelta(vsScope, ds))}</strong></div>` : ''}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      topBandHtml = `<div class="explore-cmp-cards cols-${targetPaths.length}">${cardsHtml}</div>`;
+
+      if (isCat) {
+        state._exploreCmpPtMeta = [];
+        state._exploreCmpBarRowsByFid = {};
+        if (periodsAsc.length >= 2) {
+          const histRows = periodsAsc.slice().reverse().map((p) => {
+            const vm = getExplorePeriodValuesMap(ds, p.label);
+            const cells = targetPaths.map((sp) => {
+              const val = vm[sp.fid];
+              if (val == null || val === '') return `<td class="num">—</td>`;
+              const col = (catColorMap && catColorMap[String(val)]) || '#14b8a6';
+              return `<td class="num"><span class="explore-cat-pill"><span class="explore-cat-swatch" style="background:${escapeHtml(col)}"></span>${escapeHtml(String(val))}</span></td>`;
+            }).join('');
+            return `<tr><td><strong>${escapeHtml(p.label)}</strong></td>${cells}</tr>`;
+          }).join('');
+          chartsBandHtml = `
+            <section class="explore-section">
+              <div class="explore-sec-hdr"><h2 class="explore-sec-title">Historical Comparison (${escapeHtml(indDisplayName(ds))})</h2></div>
+              <div class="explore-cmp-table-wrap">
+                <table class="explore-cmp-table">
+                  <thead><tr><th>Period</th>${targetPaths.map((sp, i) => `<th class="num"><span class="explore-cmp-dot" style="display:inline-block;background:${EXPLORE_CMP_PALETTE[i % EXPLORE_CMP_PALETTE.length]};margin-right:5px"></span>${escapeHtml(sp.name)}</th>`).join('')}</tr></thead>
+                  <tbody>${histRows}</tbody>
+                </table>
+              </div>
+            </section>`;
+        }
+      } else {
+        const seriesList = targetPaths.map((sp, idx) => ({
+          fid: sp.fid,
+          name: sp.name,
+          color: EXPLORE_CMP_PALETTE[idx % EXPLORE_CMP_PALETTE.length],
+          points: periodsAsc.map((p) => {
+            const v = getExplorePeriodValuesMap(ds, p.label)[sp.fid];
+            return (v != null && v !== '' && Number.isFinite(Number(v))) ? Number(v) : null;
+          })
+        }));
+        const avgLine = periodsAsc.map((p) => {
+          const vm = getExplorePeriodValuesMap(ds, p.label);
+          const arr = allPaths.map((sp) => vm[sp.fid]).filter((x) => x != null && x !== '' && Number.isFinite(Number(x))).map(Number);
+          return arr.length ? (arr.reduce((s, x) => s + x, 0) / arr.length) : null;
+        });
+        const trajRes = renderExploreCompareTrajectorySvg(ds, periodsAsc, seriesList, avgLine);
+        state._exploreCmpPtMeta = (trajRes && trajRes.ptMeta) ? trajRes.ptMeta : [];
+        const barRows = targetPaths.map((sp, idx) => {
+          const nTo = (toVals[sp.fid] != null && toVals[sp.fid] !== '' && Number.isFinite(Number(toVals[sp.fid]))) ? Number(toVals[sp.fid]) : null;
+          const nFrom = (fromVals[sp.fid] != null && fromVals[sp.fid] !== '' && Number.isFinite(Number(fromVals[sp.fid]))) ? Number(fromVals[sp.fid]) : null;
+          return { fid: sp.fid, name: sp.name, val: nTo, delta: (multiPeriod && nTo != null && nFrom != null) ? (nTo - nFrom) : null, color: EXPLORE_CMP_PALETTE[idx % EXPLORE_CMP_PALETTE.length] };
+        }).sort((a, b) => (b.val ?? -Infinity) - (a.val ?? -Infinity));
+        state._exploreCmpBarRowsByFid = Object.fromEntries(barRows.map((r) => [r.fid, r]));
+        chartsBandHtml = `
+          <section class="explore-section">
+            <div class="explore-charts-grid">
+              <div class="explore-chart-panel">
+                <div class="explore-chart-hdr"><span class="explore-chart-title">Multi-Year Comparison Trajectory</span></div>
+                <div>${typeof trajRes === 'string' ? trajRes : trajRes.svg}</div>
+              </div>
+              <div class="explore-chart-panel">
+                <div class="explore-chart-hdr"><span class="explore-chart-title">Ranked Snapshot (${escapeHtml(toP || 'Latest')})</span></div>
+                <div class="explore-updown-scroll">${renderExploreCompareBarsSvg(barRows, ds, multiPeriod)}</div>
+              </div>
+            </div>
+          </section>`;
+      }
+
+      await Promise.all(pickedScore.map((item) => ensureSeriesLoaded(item)));
+      const scoreRowsHtml = pickedScore.map((item) => {
+        const pList = getExploreScopePeriodsAsc(item, geoLevel, geoScope, regionScope, allPaths);
+        const latestP = (pList[pList.length - 1] && pList[pList.length - 1].label) || item.year || 'Static';
+        const vm = getExplorePeriodValuesMap(item, latestP);
+        const arr = allPaths.map((sp) => vm[sp.fid]).filter((x) => x != null && x !== '' && Number.isFinite(Number(x))).map(Number);
+        const avgV = arr.length ? (arr.reduce((s, x) => s + x, 0) / arr.length) : null;
+        const cells = targetPaths.map((sp) => `<td class="num">${escapeHtml(formatDatasetValue(vm[sp.fid], item, true, 'value'))}</td>`).join('');
+        return `
+          <tr>
+            <td><strong>${escapeHtml(indDisplayName(item))}</strong><span class="explore-cmp-ind-period">${escapeHtml(latestP)}</span></td>
+            ${cells}
+            <td class="num" style="color:var(--text-2)">${escapeHtml(avgV != null ? formatDatasetValue(avgV, item, true, 'value') : '—')}</td>
+          </tr>`;
+      }).join('');
+      scorecardHtml = pickedScore.length ? `
+        <section class="explore-section">
+          <div class="explore-sec-hdr"><h2 class="explore-sec-title">Cross-Indicator Scorecard</h2></div>
+          <div class="explore-cmp-table-wrap">
+            <table class="explore-cmp-table">
+              <thead><tr><th>Indicator</th>${targetPaths.map((sp, i) => `<th class="num"><span class="explore-cmp-dot" style="display:inline-block;background:${EXPLORE_CMP_PALETTE[i % EXPLORE_CMP_PALETTE.length]};margin-right:5px"></span>${escapeHtml(sp.name)}</th>`).join('')}<th class="num">Scope Avg</th></tr></thead>
+              <tbody>${scoreRowsHtml}</tbody>
+            </table>
+          </div>
+        </section>` : '';
+    }
+
+    const fromOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === fromP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+    const toOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === toP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+    const periodControlsHtml = multiPeriod
+      ? `<span style="font-size:12px;color:var(--text-3)">From</span><select class="explore-select" id="explore-cmp-from">${fromOpts}</select><span style="font-size:12px;color:var(--text-3)">To</span><select class="explore-select" id="explore-cmp-to">${toOpts}</select>`
+      : `<span class="explore-cmp-region-pill">${escapeHtml(toP || 'Static')}</span>`;
+
+    const scopeDesc = geoScope ? `${geoScope} · ${lvlMeta.unitTitle}` : (regionScope ? `${regionScope} · ${lvlMeta.unitTitle}` : `All India · ${lvlMeta.unitTitle}`);
+    const eyebrowText = cmpBy === 'region'
+      ? `Explore · ${scopeDesc} · Group Comparison`
+      : `Explore · ${scopeDesc} · ${targetPaths.length}-${lvlMeta.unitSingular} Comparison`;
+
+    shell.innerHTML = buildExploreTopbarHtml({
+      geoLevel,
+      expMode: 'compare',
+      ds,
+      legendHtml: buildExploreLegendHtml(ds, isCat, globalScale, stops),
+      eyebrow: eyebrowText,
+      geoSelectHtml,
+      sectorHtml,
+      indOptionsHtml
+    }) + `
+      <div class="explore-compare-bar" id="explore-compare-bar">
+        <div class="explore-cmp-pickers">
+          ${hasGroupCompare ? `
+            <div class="explore-mode-seg" role="group" aria-label="Compare type">
+              <button type="button" class="seg-btn ${cmpBy === 'items' ? 'active' : ''}" data-exp-cmpby="items">Pick ${escapeHtml(lvlMeta.unitTitle)}</button>
+              <button type="button" class="seg-btn ${cmpBy === 'region' ? 'active' : ''}" data-exp-cmpby="region">${escapeHtml((geoLevel === 'constituencies' || (geoLevel === 'assembly' && geoScope)) ? 'By Region' : 'By State')}</button>
+            </div>` : ''}
+          ${pickersHtml}
+        </div>
+        <div class="explore-controls">${periodControlsHtml}</div>
+      </div>
+      ${topBandHtml}
+      ${chartsBandHtml}
+      ${scorecardHtml}`;
+
+    wireExploreCommonTopbarEvents(shell, ds, sibs);
+    shell.querySelectorAll('[data-exp-cmpby]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        state.exploreState.compareBy = btn.dataset.expCmpby;
+        await renderExplorePage();
+      });
+    });
+    if ($('explore-cmp-itemgrp-a')) $('explore-cmp-itemgrp-a').addEventListener('change', async (e) => { state.exploreState.compareItemGroupA = e.target.value; await renderExplorePage(); });
+    if ($('explore-cmp-itemgrp-b')) $('explore-cmp-itemgrp-b').addEventListener('change', async (e) => { state.exploreState.compareItemGroupB = e.target.value; await renderExplorePage(); });
+    shell.querySelectorAll('.explore-cmp-item-sel').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        state.exploreState.compareItems[Number(sel.dataset.cmpSlot)] = sel.value;
+        await renderExplorePage();
+      });
+    });
+    shell.querySelectorAll('[data-cmp-rm]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (state.exploreState.compareItems.length <= 2) return;
+        state.exploreState.compareItems.splice(Number(btn.dataset.cmpRm), 1);
+        await renderExplorePage();
+      });
+    });
+    if ($('explore-cmp-add-item')) {
+      $('explore-cmp-add-item').addEventListener('click', async () => {
+        if (state.exploreState.compareItems.length >= 5) return;
+        const used = new Set(state.exploreState.compareItems);
+        const nxt = pickPool.find((sp) => !used.has(sp.fid)) || sortedPaths.find((sp) => !used.has(sp.fid));
+        if (nxt) state.exploreState.compareItems.push(nxt.fid);
+        await renderExplorePage();
+      });
+    }
+    if ($('explore-cmp-from')) $('explore-cmp-from').addEventListener('change', async (e) => { state.exploreState.compareFromPeriod = e.target.value; await renderExplorePage(); });
+    if ($('explore-cmp-to')) $('explore-cmp-to').addEventListener('change', async (e) => { state.exploreState.compareToPeriod = e.target.value; await renderExplorePage(); });
+
+    shell.querySelectorAll('.explore-cmp-reg-poly').forEach((poly) => {
+      poly.addEventListener('mousemove', (e) => {
+        const fid = poly.dataset.fid;
+        shell.querySelectorAll('.explore-cmp-reg-poly').forEach((p) => {
+          p.classList.toggle('is-hovered', p.dataset.fid === fid);
+          p.classList.toggle('is-dim', p.dataset.fid !== fid);
+        });
+        const html = `<div class="eht-title">${escapeHtml(regNameByFid[fid] || fid)}</div>` +
+          `<div class="eht-row"><span>${escapeHtml(toP || 'Latest')}</span><strong>${escapeHtml(formatDatasetValue(toVals[fid], ds, true, 'value'))}</strong></div>`;
+        showExploreHoverTip(e.clientX, e.clientY, html);
+      });
+      poly.addEventListener('mouseleave', () => {
+        shell.querySelectorAll('.explore-cmp-reg-poly').forEach((p) => p.classList.remove('is-hovered', 'is-dim'));
+        hideExploreHoverTip();
+      });
+    });
+    shell.querySelectorAll('.explore-cmp-pt').forEach((ptEl) => {
+      ptEl.addEventListener('mousemove', (e) => {
+        const pt = (state._exploreCmpPtMeta || [])[Number(ptEl.dataset.cmpPt)];
+        if (!pt) return;
+        showExploreHoverTip(e.clientX, e.clientY, `<div class="eht-title">${escapeHtml(pt.name)}</div><div class="eht-row"><span>${escapeHtml(pt.period)}</span><strong>${escapeHtml(formatDatasetValue(pt.value, ds, true, 'value'))}</strong></div>`);
+      });
+      ptEl.addEventListener('mouseleave', hideExploreHoverTip);
+    });
+    shell.querySelectorAll('.explore-cmp-bar-row').forEach((rowEl) => {
+      rowEl.addEventListener('mousemove', (e) => {
+        const r = (state._exploreCmpBarRowsByFid || {})[rowEl.dataset.fid];
+        if (!r) return;
+        showExploreHoverTip(e.clientX, e.clientY, `<div class="eht-title">${escapeHtml(r.name)}</div><div class="eht-row"><span>${escapeHtml(toP || 'Latest')}</span><strong>${escapeHtml(formatDatasetValue(r.val, ds, true, 'value'))}</strong></div>`);
+      });
+      rowEl.addEventListener('mouseleave', hideExploreHoverTip);
+    });
   }
 
   async function renderExploreComparePage(shell, stateIndicators) {
@@ -14602,14 +16394,8 @@
         </section>` : '';
     }
 
-    const legendHtml = isCat ? '' : `
-      <div class="explore-shared-legend">
-        <span>${escapeHtml(formatDatasetValue(globalScale.min, ds, true, 'value'))}</span>
-        <div class="explore-legend-ramp" style="grid-template-columns:repeat(${stops.length},1fr)">
-          ${stops.map((c) => `<span style="background:${escapeHtml(c)}"></span>`).join('')}
-        </div>
-        <span>${escapeHtml(formatDatasetValue(globalScale.max, ds, true, 'value'))}</span>
-      </div>`;
+    const legendHtml = buildExploreLegendHtml(ds, isCat, globalScale, stops);
+    const geoSelectHtml = resolveExploreGeoSelectHtml('states', '', '');
 
     const eyebrowText = compareBy === 'states'
       ? `Explore · ${targetStatePaths.length}-State Comparison`
@@ -14619,26 +16405,16 @@
           ? `Explore · Custom Groups (${groupA.paths.length} vs ${groupB.paths.length} states)`
           : `Explore · ${activeRegionDef.name} Region`));
 
-    shell.innerHTML = `
-      <div class="explore-topbar">
-        <div class="explore-tb-left">
-          <button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to India Map</button>
-          <div class="explore-mode-seg" role="group" aria-label="Explore mode">
-            <button type="button" class="seg-btn" data-exp-mode="maps">Multi-Year Maps</button>
-            <button type="button" class="seg-btn active" data-exp-mode="compare">Compare States</button>
-          </div>
-          <div class="explore-title-block">
-            <span class="explore-eyebrow">${escapeHtml(eyebrowText)}</span>
-            <h1 class="explore-title">${escapeHtml(indDisplayName(ds))}</h1>
-          </div>
-        </div>
-        <div class="explore-controls">
-          <select class="explore-select" id="explore-ind-select" aria-label="Primary indicator">${indOptionsHtml}</select>
-          ${sectorHtml}
-          ${legendHtml}
-        </div>
-      </div>
-
+    shell.innerHTML = buildExploreTopbarHtml({
+      geoLevel: 'states',
+      expMode: 'compare',
+      ds,
+      legendHtml,
+      eyebrow: eyebrowText,
+      geoSelectHtml,
+      sectorHtml,
+      indOptionsHtml
+    }) + `
       <div class="explore-compare-bar" id="explore-compare-bar">
         <div class="explore-cmp-pickers">
           <div class="explore-mode-seg" role="group" aria-label="Compare type">
@@ -14656,14 +16432,7 @@
     `;
 
     // Wire compare page events
-    if ($('explore-back-btn')) $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
-    shell.querySelectorAll('[data-exp-mode]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        state.exploreState.compareGroupMenuOpen = '';
-        state.exploreState.mode = btn.dataset.expMode;
-        await renderExplorePage();
-      });
-    });
+    wireExploreCommonTopbarEvents(shell, ds, sibs);
     shell.querySelectorAll('[data-exp-cmpby]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         state.exploreState.compareGroupMenuOpen = '';
@@ -14675,22 +16444,6 @@
       btn.addEventListener('click', async () => {
         state.exploreState.compareGroupMenuOpen = '';
         state.exploreState.compareRegionMode = btn.dataset.expRegmode;
-        await renderExplorePage();
-      });
-    });
-    if ($('explore-ind-select')) {
-      $('explore-ind-select').addEventListener('change', async (e) => {
-        state.exploreState.indId = e.target.value;
-        state.exploreState.compareFromPeriod = '';
-        state.exploreState.compareToPeriod = '';
-        await renderExplorePage();
-      });
-    }
-    shell.querySelectorAll('[data-exp-variant]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const target = sibs.variants[btn.dataset.expVariant];
-        if (!target) return;
-        state.exploreState.indId = target.id;
         await renderExplorePage();
       });
     });
@@ -14871,47 +16624,40 @@
     if (!shell || !state.exploreOpen) return;
     hideExploreHoverTip();
 
-    await ensureModeIndicatorsLoaded('states');
-    const stateIndicators = (state.indicatorsByMode.states || []).slice();
+    const geoLevel = ['states', 'districts', 'constituencies', 'assembly'].includes(state.exploreState.geoLevel)
+      ? state.exploreState.geoLevel
+      : 'states';
+    state.exploreState.geoLevel = geoLevel;
+    const lvlMeta = EXPLORE_LEVEL_META[geoLevel] || EXPLORE_LEVEL_META.states;
+    const geoScope = geoLevel === 'states' ? '' : cleanStr(state.exploreState.geoScope || '');
+    const regionScope = geoLevel === 'states' ? '' : cleanStr(state.exploreState.regionScope || '');
 
-    if (state.exploreState.mode === 'compare') {
-      if (!stateIndicators.length) {
-        shell.innerHTML = `<div class="explore-topbar"><button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to India Map</button><span>No State indicators available.</span></div>`;
-        if ($('explore-back-btn')) $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
-        return;
-      }
-      await renderExploreComparePage(shell, stateIndicators);
-      return;
-    }
-
-    const geoScope = cleanStr(state.exploreState.geoScope || '');
-    const isDistrictScope = Boolean(geoScope);
-    if (isDistrictScope) {
-      await Promise.all([
-        ensureScriptData('districts'),
-        ensureModeIndicatorsLoaded('districts')
-      ]);
-    }
-
-    const scopeIndicators = isDistrictScope
-      ? (state.indicatorsByMode.districts || []).slice()
-      : stateIndicators;
-    const unitNoun = isDistrictScope ? 'districts' : 'states';
-    const unitTitle = isDistrictScope ? 'Districts' : 'States';
+    await ensureExploreLevelAssets(geoLevel, geoScope);
+    const scopeIndicators = (state.indicatorsByMode[geoLevel] || []).slice();
 
     if (!scopeIndicators.length) {
-      shell.innerHTML = `<div class="explore-topbar"><button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to India Map</button><span>No ${unitNoun} indicators available. Upload data in the Database tab.</span></div>`;
+      shell.innerHTML = `<div class="explore-topbar"><div class="explore-tb-row1"><div class="explore-tb-nav"><button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to ${escapeHtml(getExploreBackLabel())}</button></div></div><div>No ${escapeHtml(lvlMeta.unitNoun)} indicators available. Upload data in the Database tab.</div></div>`;
       if ($('explore-back-btn')) $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
       return;
     }
 
+    if (state.exploreState.mode === 'compare') {
+      if (geoLevel === 'states') {
+        await renderExploreComparePage(shell, scopeIndicators);
+      } else {
+        await renderExploreGenericComparePage(shell, { geoLevel, geoScope, regionScope, scopeIndicators });
+      }
+      return;
+    }
+
     let ds = scopeIndicators.find((d) => d.id === state.exploreState.indId)
-      || (isDistrictScope ? activeDatasetForMode('districts') : activeDatasetForMode('states'))
+      || activeDatasetForMode(geoLevel)
       || scopeIndicators[0];
     state.exploreState.indId = ds.id;
     await ensureSeriesLoaded(ds);
 
-    const periodsAsc = getExplorePeriodsAsc(ds);
+    const scopePaths = getExploreScopePathsForLevel(geoLevel, geoScope, regionScope);
+    const periodsAsc = getExploreScopePeriodsAsc(ds, geoLevel, geoScope, regionScope, scopePaths);
     const validLabels = new Set(periodsAsc.map((p) => p.label));
     let slots = Array.isArray(state.exploreState.slots) ? state.exploreState.slots.filter((lbl) => validLabels.has(lbl)) : [];
     const targetMax = Math.min(4, Math.max(1, periodsAsc.length));
@@ -14931,14 +16677,16 @@
     let corrDs = numericInds.find((d) => d.id === state.exploreState.corrIndId && d.id !== ds.id)
       || numericInds.find((d) => d.id !== ds.id)
       || ds;
-    state.exploreState.corrIndId = corrDs.id;
-    await ensureSeriesLoaded(corrDs);
+    if (corrDs) {
+      state.exploreState.corrIndId = corrDs.id;
+      await ensureSeriesLoaded(corrDs);
+    }
 
     const corrXPeriods = periodsAsc;
     if (!validLabels.has(state.exploreState.corrXPeriod)) {
       state.exploreState.corrXPeriod = state.exploreState.toPeriod || (corrXPeriods[corrXPeriods.length - 1] && corrXPeriods[corrXPeriods.length - 1].label) || '';
     }
-    const corrYPeriodsAsc = getExplorePeriodsAsc(corrDs);
+    const corrYPeriodsAsc = corrDs ? getExploreScopePeriodsAsc(corrDs, geoLevel, geoScope, regionScope, scopePaths) : [];
     const validYLabels = new Set(corrYPeriodsAsc.map((p) => p.label));
     if (!validYLabels.has(state.exploreState.corrYPeriod)) {
       state.exploreState.corrYPeriod = validYLabels.has(state.exploreState.corrXPeriod)
@@ -14946,9 +16694,10 @@
         : ((corrYPeriodsAsc[corrYPeriodsAsc.length - 1] && corrYPeriodsAsc[corrYPeriodsAsc.length - 1].label) || '');
     }
 
-    const scopePaths = isDistrictScope ? getExploreDistrictPaths(geoScope) : getExploreStatePaths();
-    const allowedFidSet = isDistrictScope ? new Set(scopePaths.map((p) => p.fid)) : null;
-    const totalScopeCount = scopePaths.length || (isDistrictScope ? 0 : 36);
+    const isDistrictScope = Boolean(geoLevel === 'districts' && geoScope);
+    const isNational = geoLevel === 'states' || (!geoScope && !regionScope);
+    const allowedFidSet = isNational && geoLevel === 'states' ? null : new Set(scopePaths.map((p) => p.fid));
+    const totalScopeCount = scopePaths.length || (geoLevel === 'states' ? 36 : 0);
     const isCat = ds.valueType === 'categorical';
     const stops = getSchemeStops(ds, 'value');
     const globalScale = isCat ? { min: 0, max: 1 } : computeExploreGlobalScale(ds, periodsAsc, allowedFidSet);
@@ -14968,53 +16717,24 @@
       catColorMap = resolveCategoryColorPlan(ds, allCats, catCounts).categoryColors;
     }
 
-    const byCat = new Map();
-    scopeIndicators.forEach((item) => {
-      const cat = item.category || 'Other';
-      if (!byCat.has(cat)) byCat.set(cat, []);
-      byCat.get(cat).push(item);
-    });
-    const indOptionsHtml = Array.from(byCat.entries()).map(([cat, list]) => `
-      <optgroup label="${escapeHtml(cat)}">
-        ${list.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === ds.id ? 'selected' : ''}>${escapeHtml(indDisplayName(item))}</option>`).join('')}
-      </optgroup>`).join('');
-
-    const allGeoNames = getExploreStatePaths().map((s) => s.name).sort((a, b) => a.localeCompare(b));
-    const geoOptionsHtml = `<option value="" ${!isDistrictScope ? 'selected' : ''}>All India (States &amp; UTs)</option>` +
-      `<optgroup label="State Districts (${allGeoNames.length})">` +
-      allGeoNames.map((nm) => `<option value="${escapeHtml(nm)}" ${isDistrictScope && canonicalStateKey(nm) === canonicalStateKey(geoScope) ? 'selected' : ''}>${escapeHtml(nm)} (Districts)</option>`).join('') +
-      `</optgroup>`;
-
-    const sibs = getStateVariantSiblings(ds);
-    const hasSectorVariants = ['total', 'urban', 'rural'].filter((k) => Boolean(sibs.variants[k])).length > 1;
-    const activeVariantKey = parseIndicatorVariant(ds).variant || 'total';
-    const sectorHtml = hasSectorVariants ? `
-      <div class="segmented" id="explore-sector-group" role="group" aria-label="Sector">
-        ${['total', 'urban', 'rural'].map((vk) => {
-          const target = sibs.variants[vk];
-          const lbl = vk.charAt(0).toUpperCase() + vk.slice(1);
-          return `<button type="button" class="seg-btn ${vk === activeVariantKey ? 'active' : ''}" data-exp-variant="${vk}" ${target ? '' : 'disabled'}>${lbl}</button>`;
-        }).join('')}
-      </div>` : '';
-
-    const legendHtml = isCat ? '' : `
-      <div class="explore-shared-legend">
-        <span>${escapeHtml(formatDatasetValue(globalScale.min, ds, true, 'value'))}</span>
-        <div class="explore-legend-ramp" style="grid-template-columns:repeat(${stops.length},1fr)">
-          ${stops.map((c) => `<span style="background:${escapeHtml(c)}"></span>`).join('')}
-        </div>
-        <span>${escapeHtml(formatDatasetValue(globalScale.max, ds, true, 'value'))}</span>
-      </div>`;
+    const indOptionsHtml = buildExploreIndOptionsHtml(scopeIndicators, ds.id);
+    const geoSelectHtml = resolveExploreGeoSelectHtml(geoLevel, geoScope, regionScope);
+    const { sibs, html: sectorHtml } = buildExploreSectorHtml(ds);
+    const legendHtml = buildExploreLegendHtml(ds, isCat, globalScale, stops);
 
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     const borderStroke = isLight ? 'rgba(15, 23, 42, 0.36)' : 'rgba(226, 232, 240, 0.28)';
 
     const mapsHtml = slots.map((pLabel, slotIdx) => {
+      const slotPaths = (geoLevel === 'constituencies' && isPre2008Period(pLabel))
+        ? getExploreConstituencyPaths(geoScope, regionScope, 'pre2008')
+        : scopePaths;
+      const strokeW = slotPaths.length > 250 ? '0.42' : (slotPaths.length > 80 ? '0.65' : '0.9');
       const vals = getExplorePeriodValuesMap(ds, pLabel);
       const pMeta = getExplorePeriodMeta(ds, pLabel);
       let matched = 0;
       let sumV = 0;
-      const polysHtml = scopePaths.map((sp) => {
+      const polysHtml = slotPaths.map((sp) => {
         const raw = vals[sp.fid];
         if (raw != null && raw !== '') {
           matched++;
@@ -15022,12 +16742,13 @@
           if (Number.isFinite(num)) sumV += num;
         }
         const fill = exploreColorForVal(ds, raw, globalScale.min, globalScale.max, stops, catColorMap);
-        return `<path class="explore-state-poly" data-fid="${escapeHtml(sp.fid)}" data-slot="${slotIdx}" d="${sp.d}" fill="${escapeHtml(fill)}" stroke="${borderStroke}" stroke-width="0.9"/>`;
+        return `<path class="explore-state-poly" data-fid="${escapeHtml(sp.fid)}" data-slot="${slotIdx}" d="${sp.d}" fill="${escapeHtml(fill)}" stroke="${borderStroke}" stroke-width="${strokeW}"/>`;
       }).join('');
 
-      let headStat = `${matched}/${totalScopeCount}`;
+      const slotTotal = slotPaths.length || totalScopeCount;
+      let headStat = `${matched}/${slotTotal}`;
       if (!isCat && matched > 0) {
-        if (!isDistrictScope && pMeta && pMeta.national_value != null && Number.isFinite(Number(pMeta.national_value))) {
+        if (geoLevel === 'states' && pMeta && pMeta.national_value != null && Number.isFinite(Number(pMeta.national_value))) {
           headStat = formatDatasetValue(pMeta.national_value, ds, true, 'value');
         } else if (isSummableIndicator(ds)) {
           headStat = formatDatasetValue(sumV, ds, true, 'value');
@@ -15041,7 +16762,7 @@
         <div class="explore-map-card" data-slot-card="${slotIdx}">
           <div class="explore-map-hdr">
             <select class="explore-slot-select" data-slot-idx="${slotIdx}" aria-label="Period for map ${slotIdx + 1}">${slotOpts}</select>
-            <div class="explore-map-meta"><strong>${escapeHtml(headStat)}</strong><span>· ${matched}/${totalScopeCount}</span></div>
+            <div class="explore-map-meta"><strong>${escapeHtml(headStat)}</strong><span>· ${matched}/${slotTotal}</span></div>
           </div>
           <div class="explore-map-svg-wrap">
             <svg class="explore-map-svg" viewBox="0 0 400 416" xmlns="http://www.w3.org/2000/svg">${polysHtml}</svg>
@@ -15053,14 +16774,15 @@
     const toP = state.exploreState.toPeriod;
     let analysisSectionHtml = '';
 
-    if (isCat || periodsAsc.length < 2) {
-      const note = isCat
-        ? 'Categorical indicators visualize distribution across periods above. Switch to a numeric indicator for Up/Down trend graphs and correlation.'
-        : 'This indicator currently has only 1 reporting period. Upload additional years to view From → To Up/Down analysis and trend graphs.';
+    if (isCat) {
+      analysisSectionHtml = renderExploreCategoricalAnalysisHtml(ds, periodsAsc, fromP, toP, geoLevel, geoScope, regionScope, scopePaths, catColorMap, lvlMeta);
+      state._exploreTrendPts = [];
+      state._exploreChangesByFid = {};
+    } else if (periodsAsc.length < 2) {
       analysisSectionHtml = `
         <section class="explore-section">
           <div class="explore-sec-hdr">
-            <div><h2 class="explore-sec-title">Historical Analysis &amp; Trend</h2><div class="explore-sec-sub">${escapeHtml(note)}</div></div>
+            <div><h2 class="explore-sec-title">Historical Analysis &amp; Trend</h2><div class="explore-sec-sub">This indicator currently has only 1 reporting period in this scope. Upload additional periods to view From → To Up/Down analysis and trend graphs.</div></div>
           </div>
         </section>`;
       state._exploreTrendPts = [];
@@ -15093,8 +16815,8 @@
       const downList = changes.filter((c) => c.delta < -1e-9);
       const flatCount = changes.length - upList.length - downList.length;
 
-      const natFrom = (!isDistrictScope && fromMeta && fromMeta.national_value != null && Number.isFinite(Number(fromMeta.national_value))) ? Number(fromMeta.national_value) : null;
-      const natTo = (!isDistrictScope && toMeta && toMeta.national_value != null && Number.isFinite(Number(toMeta.national_value))) ? Number(toMeta.national_value) : null;
+      const natFrom = (geoLevel === 'states' && fromMeta && fromMeta.national_value != null && Number.isFinite(Number(fromMeta.national_value))) ? Number(fromMeta.national_value) : null;
+      const natTo = (geoLevel === 'states' && toMeta && toMeta.national_value != null && Number.isFinite(Number(toMeta.national_value))) ? Number(toMeta.national_value) : null;
       const useNat = natFrom != null && natTo != null;
       const summable = isSummableIndicator(ds);
       const aggFrom = useNat ? natFrom : (changes.length ? (summable ? sumFrom : sumFrom / changes.length) : null);
@@ -15124,11 +16846,12 @@
       const fromOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === fromP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
       const toOpts = periodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === toP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
       const trendRes = renderExploreTrendSvg(ds, periodsAsc, slots, scopePaths);
-      const upDownSvg = renderExploreUpDownSvg(changes, ds);
+      const displayChanges = changes.length > 80 ? [...changes.slice(0, 40), ...changes.slice(-40)] : changes;
+      const upDownSvg = renderExploreUpDownSvg(displayChanges, ds);
 
       const insights = [];
       if (changes.length) {
-        insights.push(`<span><strong>Direction (${escapeHtml(fromP)} → ${escapeHtml(toP)}):</strong> ${upList.length} of ${changes.length} ${unitNoun} increased, ${downList.length} decreased${flatCount ? `, ${flatCount} unchanged` : ''}.</span>`);
+        insights.push(`<span><strong>Direction (${escapeHtml(fromP)} → ${escapeHtml(toP)}):</strong> ${upList.length} of ${changes.length} ${escapeHtml(lvlMeta.unitNoun)} increased, ${downList.length} decreased${flatCount ? `, ${flatCount} unchanged` : ''}.</span>`);
       }
       if (topGainer) {
         insights.push(`<span><strong>Biggest increase:</strong> ${escapeHtml(topGainer.name)} (${escapeHtml(formatExploreDelta(topGainer.delta, ds))}).</span>`);
@@ -15138,16 +16861,18 @@
         insights.push(`<span><strong>${lbl}:</strong> ${escapeHtml(bottomMover.name)} (${escapeHtml(formatExploreDelta(bottomMover.delta, ds))}).</span>`);
       }
 
+      const scopeTitlePrefix = geoScope || regionScope || (geoLevel === 'states' ? 'India' : 'All India');
       const aggLabel = useNat
         ? 'National Change'
-        : (isDistrictScope ? `${geoScope} ${summable ? 'Total' : 'Avg'} Change` : `${summable ? 'Aggregate' : 'State Average'} Change`);
+        : `${scopeTitlePrefix} ${summable ? 'Total' : 'Avg'} Change`;
+      const unitAxisTitle = `${lvlMeta.unitSingular}-by-${lvlMeta.unitSingular} Up & Down`;
 
       analysisSectionHtml = `
         <section class="explore-section">
           <div class="explore-sec-hdr">
             <div>
               <h2 class="explore-sec-title">Change Analysis (${escapeHtml(fromP)} → ${escapeHtml(toP)})</h2>
-              <div class="explore-sec-sub">Track whether ${escapeHtml(indDisplayName(ds))} increased or decreased across ${isDistrictScope ? `${escapeHtml(geoScope)} districts` : 'states'}</div>
+              <div class="explore-sec-sub">Track whether ${escapeHtml(indDisplayName(ds))} increased or decreased across ${escapeHtml(geoScope || regionScope || 'India')} ${escapeHtml(lvlMeta.unitNoun)}</div>
             </div>
             <div class="explore-controls">
               <span style="font-size:12px;color:var(--text-3)">From</span>
@@ -15164,9 +16889,9 @@
               <div class="explore-kpi-sub">${escapeHtml(aggSub)}</div>
             </div>
             <div class="explore-kpi-card">
-              <div class="explore-kpi-lbl">${unitTitle} Up vs Down</div>
+              <div class="explore-kpi-lbl">${escapeHtml(lvlMeta.unitTitle)} Up vs Down</div>
               <div class="explore-kpi-val"><span style="color:${upArrowColor}">${upList.length} ↑</span> · <span style="color:${downArrowColor}">${downList.length} ↓</span></div>
-              <div class="explore-kpi-sub">${changes.length} ${unitNoun} compared${flatCount ? ` · ${flatCount} flat` : ''}</div>
+              <div class="explore-kpi-sub">${changes.length} ${escapeHtml(lvlMeta.unitNoun)} compared${flatCount ? ` · ${flatCount} flat` : ''}</div>
             </div>
             <div class="explore-kpi-card">
               <div class="explore-kpi-lbl">${escapeHtml(topGainerLbl)}</div>
@@ -15190,7 +16915,7 @@
             </div>
             <div class="explore-chart-panel">
               <div class="explore-chart-hdr">
-                <span class="explore-chart-title">${isDistrictScope ? 'District-by-District' : 'State-by-State'} Up &amp; Down (${escapeHtml(fromP)} → ${escapeHtml(toP)})</span>
+                <span class="explore-chart-title">${escapeHtml(unitAxisTitle)} (${escapeHtml(fromP)} → ${escapeHtml(toP)})${changes.length > 80 ? ' · Top 80 Movers' : ''}</span>
                 <span class="explore-chart-note">${expDir === 'lower_better' ? 'Green = decreased (good) · Red = increased (bad)' : (expDir === 'neutral' ? 'Neutral indicator (direction-agnostic)' : 'Green = increased (good) · Red = decreased (bad)')}</span>
               </div>
               <div class="explore-updown-scroll" id="explore-updown-wrap">${upDownSvg}</div>
@@ -15210,7 +16935,7 @@
           <div class="explore-sec-hdr">
             <div>
               <h2 class="explore-sec-title">Correlation Between Two Indicators</h2>
-              <div class="explore-sec-sub">${isCat ? 'Switch to a numeric primary indicator to compute correlation.' : `Upload at least 2 numeric ${unitTitle} indicators to correlate.`}</div>
+              <div class="explore-sec-sub">${isCat ? 'Switch to a numeric primary indicator to compute correlation.' : `Upload at least 2 numeric ${escapeHtml(lvlMeta.unitTitle)} indicators to correlate.`}</div>
             </div>
           </div>
         </section>`;
@@ -15242,15 +16967,15 @@
       const corrYPOpts = corrYPeriodsAsc.map((p) => `<option value="${escapeHtml(p.label)}" ${p.label === cyP ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
 
       let rBadge = 'Insufficient data';
-      let rDesc = `Need at least 3 matched ${unitNoun} with values in both indicators.`;
+      let rDesc = `Need at least 3 matched ${lvlMeta.unitNoun} with values in both indicators.`;
       if (reg) {
         const absR = Math.abs(reg.r);
         const strength = absR >= 0.7 ? 'Strong' : (absR >= 0.4 ? 'Moderate' : (absR >= 0.2 ? 'Weak' : 'Very weak / No'));
         const signWord = absR < 0.2 ? '' : (reg.r > 0 ? ' positive' : ' negative');
         rBadge = `${strength}${signWord} correlation`;
-        const subj = isDistrictScope ? `Districts in ${geoScope}` : 'States';
+        const subj = geoScope ? `${lvlMeta.unitTitle} in ${geoScope}` : lvlMeta.unitTitle;
         if (absR < 0.2) {
-          rDesc = `No clear linear relationship between ${indDisplayName(ds)} (${cxP}) and ${indDisplayName(corrDs)} (${cyP}) across ${reg.n} ${unitNoun}.`;
+          rDesc = `No clear linear relationship between ${indDisplayName(ds)} (${cxP}) and ${indDisplayName(corrDs)} (${cyP}) across ${reg.n} ${lvlMeta.unitNoun}.`;
         } else if (reg.r > 0) {
           rDesc = `${subj} with higher ${indDisplayName(ds)} (${cxP}) generally show higher ${indDisplayName(corrDs)} (${cyP}).`;
         } else {
@@ -15267,7 +16992,7 @@
           <div class="explore-sec-hdr">
             <div>
               <h2 class="explore-sec-title">Correlation: ${escapeHtml(indDisplayName(ds))} vs ${escapeHtml(indDisplayName(corrDs))}</h2>
-              <div class="explore-sec-sub">Compare how any two ${isDistrictScope ? `${escapeHtml(geoScope)} District` : 'State'} indicators move together</div>
+              <div class="explore-sec-sub">Compare how any two ${escapeHtml(geoScope || regionScope || '')} ${escapeHtml(lvlMeta.unitSingular)} indicators move together</div>
             </div>
             <div class="explore-controls">
               <span style="font-size:11.5px;color:var(--text-3)">X Year:</span>
@@ -15282,7 +17007,7 @@
             <div class="explore-chart-panel">
               <div class="explore-chart-hdr">
                 <span class="explore-chart-title">Scatter Plot &amp; Linear Trendline</span>
-                <span class="explore-chart-note">${scatterPts.length} matched ${unitNoun} · Hover dots for exact values</span>
+                <span class="explore-chart-note">${scatterPts.length} matched ${escapeHtml(lvlMeta.unitNoun)} · Hover dots for exact values</span>
               </div>
               <div id="explore-scatter-wrap">${renderExploreScatterSvg(scatterPts, reg, ds, corrDs)}</div>
             </div>
@@ -15296,7 +17021,7 @@
               </div>
               <div class="explore-corr-list">
                 <div class="explore-corr-row"><span>R² (variance explained)</span><strong>${reg ? `${Math.round(reg.r2 * 100)}%` : '—'}</strong></div>
-                <div class="explore-corr-row"><span>Matched ${unitTitle}</span><strong>${scatterPts.length} / ${totalScopeCount}</strong></div>
+                <div class="explore-corr-row"><span>Matched ${escapeHtml(lvlMeta.unitTitle)}</span><strong>${scatterPts.length} / ${totalScopeCount}</strong></div>
                 ${topX ? `<div class="explore-corr-row"><span>Highest ${escapeHtml(indDisplayName(ds))}</span><strong>${escapeHtml(topX.name)} (${escapeHtml(formatDatasetValue(topX.x, ds, true, 'value'))})</strong></div>` : ''}
                 ${topY ? `<div class="explore-corr-row"><span>Highest ${escapeHtml(indDisplayName(corrDs))}</span><strong>${escapeHtml(topY.name)} (${escapeHtml(formatDatasetValue(topY.y, corrDs, true, 'value'))})</strong></div>` : ''}
                 ${lowY ? `<div class="explore-corr-row"><span>Lowest ${escapeHtml(indDisplayName(corrDs))}</span><strong>${escapeHtml(lowY.name)} (${escapeHtml(formatDatasetValue(lowY.y, corrDs, true, 'value'))})</strong></div>` : ''}
@@ -15306,27 +17031,26 @@
         </section>`;
     }
 
-    shell.innerHTML = `
-      <div class="explore-topbar">
-        <div class="explore-tb-left">
-          <button type="button" class="btn btn-sm btn-ghost" id="explore-back-btn">← Back to India Map</button>
-          <div class="explore-mode-seg" role="group" aria-label="Explore mode">
-            <button type="button" class="seg-btn active" data-exp-mode="maps">Multi-Year Maps</button>
-            <button type="button" class="seg-btn" data-exp-mode="compare">Compare States</button>
-          </div>
-          <div class="explore-title-block">
-            <span class="explore-eyebrow">Explore · ${isDistrictScope ? `${escapeHtml(geoScope)} Districts` : 'All India · Multi-Year & Correlation'}</span>
-            <h1 class="explore-title">${escapeHtml(indDisplayName(ds))}</h1>
-          </div>
-        </div>
-        <div class="explore-controls">
-          <select class="explore-select" id="explore-geo-select" aria-label="Select Country or State Districts">${geoOptionsHtml}</select>
-          <select class="explore-select" id="explore-ind-select" aria-label="Primary indicator">${indOptionsHtml}</select>
-          ${sectorHtml}
-          ${legendHtml}
-        </div>
-      </div>
+    const eyebrowLabel = geoLevel === 'states'
+      ? 'Explore · All India · Multi-Year & Correlation'
+      : (geoScope && regionScope
+        ? `Explore · ${geoScope} · ${regionScope} (${lvlMeta.label})`
+        : (geoScope
+          ? `Explore · ${geoScope} ${lvlMeta.unitTitle}`
+          : (regionScope
+            ? `Explore · ${regionScope} · ${lvlMeta.unitTitle}`
+            : `Explore · All India · ${lvlMeta.unitTitle}`)));
 
+    shell.innerHTML = buildExploreTopbarHtml({
+      geoLevel,
+      expMode: 'maps',
+      ds,
+      legendHtml,
+      eyebrow: eyebrowLabel,
+      geoSelectHtml,
+      sectorHtml,
+      indOptionsHtml
+    }) + `
       <div class="explore-maps-row cols-${slots.length}">
         ${mapsHtml}
       </div>
@@ -15335,67 +17059,7 @@
       ${corrSectionHtml}
     `;
 
-    if ($('explore-back-btn')) {
-      $('explore-back-btn').addEventListener('click', () => closeExploreView(true));
-    }
-    shell.querySelectorAll('[data-exp-mode]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        state.exploreState.mode = btn.dataset.expMode;
-        if (state.exploreState.mode === 'compare') {
-          if (state.exploreState.geoScope) {
-            const matchedSt = findMatchingIndicatorAcrossLevels(ds, stateIndicators);
-            state.exploreState.indId = matchedSt ? matchedSt.id : ((activeDatasetForMode('states') || stateIndicators[0] || {}).id || '');
-          }
-          state.exploreState.compareFromPeriod = '';
-          state.exploreState.compareToPeriod = '';
-        }
-        await renderExplorePage();
-      });
-    });
-    if ($('explore-geo-select')) {
-      $('explore-geo-select').addEventListener('change', async (e) => {
-        const nextScope = e.target.value;
-        const prevDs = ds;
-        state.exploreState.geoScope = nextScope;
-        if (nextScope) {
-          await Promise.all([ensureScriptData('districts'), ensureModeIndicatorsLoaded('districts')]);
-          const distList = datasetsForMode('districts');
-          const matchedDist = findMatchingIndicatorAcrossLevels(prevDs, distList);
-          const multiPeriodDist = distList.find((d) => (d.periods || []).length >= 2);
-          state.exploreState.indId = (matchedDist && matchedDist.id) || (multiPeriodDist && multiPeriodDist.id) || (distList[0] && distList[0].id) || '';
-        } else {
-          const stList = datasetsForMode('states');
-          const matchedSt = findMatchingIndicatorAcrossLevels(prevDs, stList);
-          state.exploreState.indId = (matchedSt && matchedSt.id) || (activeDatasetForMode('states') || stList[0] || {}).id || '';
-        }
-        state.exploreState.slots = [];
-        state.exploreState.fromPeriod = '';
-        state.exploreState.toPeriod = '';
-        state.exploreState.corrIndId = '';
-        state.exploreState.corrXPeriod = '';
-        state.exploreState.corrYPeriod = '';
-        await renderExplorePage();
-      });
-    }
-    if ($('explore-ind-select')) {
-      $('explore-ind-select').addEventListener('change', async (e) => {
-        state.exploreState.indId = e.target.value;
-        state.exploreState.slots = [];
-        state.exploreState.fromPeriod = '';
-        state.exploreState.toPeriod = '';
-        state.exploreState.corrXPeriod = '';
-        await renderExplorePage();
-      });
-    }
-    shell.querySelectorAll('[data-exp-variant]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const vk = btn.dataset.expVariant;
-        const target = sibs.variants[vk];
-        if (!target) return;
-        state.exploreState.indId = target.id;
-        await renderExplorePage();
-      });
-    });
+    wireExploreCommonTopbarEvents(shell, ds, sibs);
     shell.querySelectorAll('.explore-slot-select').forEach((sel) => {
       sel.addEventListener('change', async (e) => {
         const idx = Number(sel.dataset.slotIdx);
@@ -15522,7 +17186,18 @@
 
     // Drill-down actions inside map and Details dropdown
     $('back-to-india').addEventListener('click', exitDrillToAllIndia);
-    $('details-back-india-btn').addEventListener('click', exitDrillToAllIndia);
+    $('details-back-india-btn').addEventListener('click', () => {
+      if (state.indiaDetailsV2 && state.view === 'map' && !state.drilledState && currentGeoMode() === 'states') {
+        state.hoverPreview = null;
+        if (state.pinnedSelection) {
+          clearPinnedSelection();
+        } else if (state.detailsOpen) {
+          renderDetailsDropdown();
+        }
+        return;
+      }
+      exitDrillToAllIndia();
+    });
     $('details-drill-state-btn').addEventListener('click', (e) => {
       const target = e.currentTarget.dataset.stateTarget;
       const drillMode = e.currentTarget.dataset.drillMode || 'states';
@@ -16081,7 +17756,8 @@
     document.querySelectorAll('#viz-mode-group .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
-        state.vizMode = btn.dataset.viz;
+        const m = currentGeoMode() || 'states';
+        getMapAppearance(m).vizMode = btn.dataset.viz;
         persistActiveMetrics();
         renderActiveMapLayer(false);
       });
@@ -16099,7 +17775,12 @@
     if ($('poster-overlay-btn')) {
       $('poster-overlay-btn').addEventListener('click', () => {
         state.posterMode = !state.posterMode;
-        if (!state.posterMode) setPosterEditorOpen(false);
+        if (state.posterMode) {
+          state.detailsOpen = false;
+          syncDetailsButtonState();
+        } else {
+          setPosterEditorOpen(false);
+        }
         renderActiveMapLayer(false);
       });
     }
@@ -16270,24 +17951,29 @@
     });
 
     $('toggle-names').addEventListener('change', (e) => {
-      state.showNames = e.target.checked;
+      const m = currentGeoMode() || 'states';
+      getMapAppearance(m).showNames = e.target.checked;
       persistActiveMetrics();
       updateMapLabels();
     });
     $('toggle-codes').addEventListener('change', (e) => {
-      state.showCodes = e.target.checked;
+      const m = currentGeoMode() || 'states';
+      getMapAppearance(m).showCodes = e.target.checked;
       persistActiveMetrics();
       updateMapLabels();
     });
     $('toggle-numbers').addEventListener('change', (e) => {
-      state.showNumbers = e.target.checked;
+      const m = currentGeoMode() || 'states';
+      getMapAppearance(m).showNumbers = e.target.checked;
       persistActiveMetrics();
       updateMapLabels();
     });
     $('toggle-grid').addEventListener('change', (e) => {
-      state.showGrid = e.target.checked;
+      const m = currentGeoMode() || 'states';
+      const checked = e.target.checked;
+      getMapAppearance(m).showGrid = checked;
       persistActiveMetrics();
-      if (state.showGrid) {
+      if (checked) {
         if ($('grid-coord-pill')) $('grid-coord-pill').classList.remove('hidden');
         renderGridOverlay();
       } else {
@@ -16297,22 +17983,21 @@
 
     document.querySelectorAll('#scale-mode-group .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.scaleMode = btn.dataset.scale;
+        const m = currentGeoMode() || 'states';
+        getMapAppearance(m).scaleMode = btn.dataset.scale;
         persistActiveMetrics();
         renderActiveMapLayer(false);
       });
     });
 
     $('reset-appearance-btn').addEventListener('click', () => {
-      state.showNames = true;
-      state.showCodes = false;
-      state.showNumbers = true;
-      state.showGrid = false;
+      const m = currentGeoMode() || 'states';
+      state.appearanceByMode[m] = Object.assign({}, DEFAULT_MAP_APPEARANCE);
       state.posterMode = false;
       setPosterEditorOpen(false);
-      state.scaleMode = 'all_periods';
-      state.vizMode = 'choropleth';
-      state.physicalLayers = { mountains: true, rivers: true, national_parks: true, capitals: true };
+      if (m === 'geo') {
+        state.physicalLayers = { mountains: true, peaks: true, rivers: true, deserts: true, national_parks: true, highways: true, capitals: true };
+      }
       persistActiveMetrics();
       setSettingsPopoverOpen(false);
       renderActiveMapLayer(false);
@@ -16347,6 +18032,15 @@
       openColorDrawer();
     });
     $('legend-customize-btn').addEventListener('click', () => openColorDrawer());
+    if ($('legend-info-btn')) {
+      $('legend-info-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.legendInfoOpen = !state.legendInfoOpen;
+        const activeDs = activeDatasetForMode(currentGeoMode());
+        const viewCtx = state.activeViewResult;
+        if (activeDs && viewCtx) renderLegend(activeDs, viewCtx);
+      });
+    }
 
     // Timeline transport, slider, ticks & playback speeds
     $('timeline-slider').addEventListener('input', (e) => {
@@ -16471,6 +18165,11 @@
       }
       state.stateFilter = e.target.value;
       clearPinnedSelection();
+      if (state.view === 'districts' && state.stateFilter) {
+        state.detailsOpen = true;
+        state.detailsTab = 'records';
+        syncDetailsButtonState();
+      }
       renderActiveMapLayer(true);
     });
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>India Atlas — Geographic Database</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="styles.css?v=9.3" />
+  <link rel="stylesheet" href="styles.css?v=10.3" />
 </head>
 <body>
   <div class="app-shell">
@@ -440,6 +440,7 @@
               <span class="legend-title" id="legend-title">Indicator</span>
               <span class="legend-status-tag hidden" id="legend-status-tag"></span>
             </div>
+            <button type="button" class="idv2-info-btn hidden" id="legend-info-btn" aria-expanded="false" aria-label="Indicator definition" title="Definition &amp; unit">i</button>
             <button type="button" class="legend-settings-btn" id="legend-customize-btn" title="Customize colours" aria-label="Customize colours">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
                 <circle cx="12" cy="12" r="3" />
@@ -447,6 +448,7 @@
               </svg>
             </button>
           </div>
+          <div class="idv2-def-box idv2-legend-def hidden" id="legend-def-box" role="region" aria-label="Indicator definition"></div>
           <div id="legend-body"></div>
         </div>
 
@@ -1198,6 +1200,8 @@
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="data/assembly_meta.js?v=1.1"></script>
   <script src="db_ui.js?v=5.6"></script>
-  <script src="app.js?v=11.2"></script>
+  <script src="vendor/india_details_v2.js?v=1.4"></script>
+  <script src="vendor/india_analysis_v2.js?v=1.0"></script>
+  <script src="app.js?v=12.4"></script>
 </body>
 </html>
